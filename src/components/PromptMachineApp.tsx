@@ -22,7 +22,7 @@ interface TabNode {
   prompts: PromptEntry[];
 }
 
-const STORAGE_KEY = "promptmachine-v6";
+const STORAGE_KEY = "promptmachine-v7";
 
 const createDefaultNode = (name: string): TabNode => ({
   id: Math.random().toString(36).substring(7),
@@ -155,38 +155,51 @@ export function PromptMachineApp() {
     setHierarchy(updateRecursively(hierarchy));
   };
 
-  const handleDeleteTab = (id: string, fullPath: string[]) => {
+  const handleDeleteTab = (idToDelete: string) => {
     if (!confirm("Diesen Tab und alle Unter-Tabs wirklich löschen?")) return;
 
-    const deleteFromList = (nodes: TabNode[]): TabNode[] => {
-      const index = nodes.findIndex(n => n.id === id);
-      if (index !== -1) {
-        nodes.splice(index, 1);
-        return nodes;
-      }
-      return nodes.map(node => ({
-        ...node,
-        children: deleteFromList([...node.children])
-      }));
+    const removeFromNodes = (nodes: TabNode[]): TabNode[] => {
+      return nodes
+        .filter((node) => node.id !== idToDelete)
+        .map((node) => ({
+          ...node,
+          children: removeFromNodes(node.children),
+        }));
     };
 
-    const newHierarchy = deleteFromList(JSON.parse(JSON.stringify(hierarchy)));
+    const newHierarchy = removeFromNodes(JSON.parse(JSON.stringify(hierarchy)));
     setHierarchy(newHierarchy);
-    
-    const currentActiveStr = activePath.join(',');
-    const deletedPathStr = fullPath.join(',');
-    
-    if (currentActiveStr.startsWith(deletedPathStr)) {
-      const parentPath = fullPath.slice(0, -1);
-      if (parentPath.length > 0) {
-        setActivePath(parentPath);
-      } else if (newHierarchy.length > 0) {
+
+    // Validation function to check if a node still exists
+    const nodeExists = (nodes: TabNode[], id: string): boolean => {
+      for (const node of nodes) {
+        if (node.id === id) return true;
+        if (nodeExists(node.children, id)) return true;
+      }
+      return false;
+    };
+
+    // Re-validate current active path
+    let validPath: string[] = [];
+    for (const id of activePath) {
+      if (nodeExists(newHierarchy, id)) {
+        validPath.push(id);
+      } else {
+        break; // Node or parent was deleted
+      }
+    }
+
+    // Set new path based on what's left
+    if (validPath.length === 0) {
+      if (newHierarchy.length > 0) {
         setActivePath([newHierarchy[0].id]);
       } else {
         const initial = [createDefaultNode("Haupt-Tab")];
         setHierarchy(initial);
         setActivePath([initial[0].id]);
       }
+    } else {
+      setActivePath(validPath);
     }
   };
 
@@ -413,7 +426,7 @@ interface TabRowProps {
   isRenameMode: boolean;
   isDeleteMode: boolean;
   onRename: (id: string, name: string) => void;
-  onDelete: (id: string, path: string[]) => void;
+  onDelete: (id: string) => void;
   setIsRenameMode: (val: boolean) => void;
 }
 
@@ -505,13 +518,13 @@ function TabRow({
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    onDelete(tab.id, fullPath);
+                    onDelete(tab.id);
                   }}
-                  className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-2 hover:bg-red-600 transition-all z-[60] shadow-xl flex items-center justify-center"
-                  style={{ transform: 'scale(0.9)' }}
+                  className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-2.5 hover:bg-red-600 transition-all z-[100] shadow-2xl flex items-center justify-center border-2 border-white"
+                  style={{ transform: 'scale(1.0)' }}
                   title="Tab löschen"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-5 h-5" />
                 </button>
               )}
             </div>
