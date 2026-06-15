@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Pencil, Plus, Sparkles, Save, Trash2, Clock, Check, ChevronRight, ChevronUp, ChevronDown } from "lucide-react";
+import { Pencil, Plus, Sparkles, Save, Trash2, Clock, Check, ChevronRight, ChevronUp, ChevronDown, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { aiPromptExpander } from "@/ai/flows/ai-prompt-expander";
@@ -22,7 +22,7 @@ interface TabNode {
   prompts: PromptEntry[];
 }
 
-const STORAGE_KEY = "promptmachine-v7";
+const STORAGE_KEY = "promptmachine-v8";
 
 const createDefaultNode = (name: string): TabNode => ({
   id: Math.random().toString(36).substring(7),
@@ -96,13 +96,20 @@ export function PromptMachineApp() {
     setHierarchy(newHierarchy);
   };
 
+  const handleCopy = (text: string) => {
+    navigator.clipboard.writeText(text).catch(err => {
+      console.error("Failed to copy!", err);
+    });
+  };
+
   const handleSavePrompt = () => {
     const currentNode = findNodeByPath(activePath);
     if (!currentNode || !currentNode.content.trim()) return;
 
+    const textToSave = currentNode.content;
     const newPrompt: PromptEntry = {
       id: Math.random().toString(36).substring(7),
-      text: currentNode.content,
+      text: textToSave,
       createdAt: Date.now(),
     };
 
@@ -110,6 +117,8 @@ export function PromptMachineApp() {
       prompts: [newPrompt, ...(currentNode.prompts || [])],
       content: "", 
     });
+
+    handleCopy(textToSave);
   };
 
   const handleDeletePromptEntry = (promptId: string) => {
@@ -170,7 +179,6 @@ export function PromptMachineApp() {
     const newHierarchy = removeFromNodes(JSON.parse(JSON.stringify(hierarchy)));
     setHierarchy(newHierarchy);
 
-    // Validation function to check if a node still exists
     const nodeExists = (nodes: TabNode[], id: string): boolean => {
       for (const node of nodes) {
         if (node.id === id) return true;
@@ -179,17 +187,15 @@ export function PromptMachineApp() {
       return false;
     };
 
-    // Re-validate current active path
     let validPath: string[] = [];
     for (const id of activePath) {
       if (nodeExists(newHierarchy, id)) {
         validPath.push(id);
       } else {
-        break; // Node or parent was deleted
+        break; 
       }
     }
 
-    // Set new path based on what's left
     if (validPath.length === 0) {
       if (newHierarchy.length > 0) {
         setActivePath([newHierarchy[0].id]);
@@ -374,6 +380,15 @@ export function PromptMachineApp() {
                           </span>
                         </div>
                         <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            onClick={() => handleCopy(prompt.text)}
+                            className="h-8 px-3 text-accent border-accent hover:bg-accent hover:text-white"
+                          >
+                            <Copy className="w-3 h-3 mr-2" />
+                            Kopieren
+                          </Button>
                           <Button 
                             variant="secondary" 
                             size="sm" 
