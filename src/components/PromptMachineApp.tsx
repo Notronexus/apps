@@ -2,13 +2,11 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Pencil, Plus, Sparkles, Save, Trash2, Clock, ChevronRight } from "lucide-react";
+import { Pencil, Plus, Sparkles, Save, Trash2, Clock, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { aiPromptExpander } from "@/ai/flows/ai-prompt-expander";
 import { cn } from "@/lib/utils";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card } from "@/components/ui/card";
 
 interface PromptEntry {
@@ -23,10 +21,9 @@ interface TabNode {
   content: string;
   children: TabNode[];
   prompts: PromptEntry[];
-  activeChildId?: string;
 }
 
-const STORAGE_KEY = "promptmachine-v2";
+const STORAGE_KEY = "promptmachine-v3";
 
 const createDefaultNode = (name: string): TabNode => ({
   id: Math.random().toString(36).substring(7),
@@ -56,12 +53,12 @@ export function PromptMachineApp() {
         }
       } catch (e) {
         console.error("Failed to parse hierarchy", e);
-        const initial = [createDefaultNode("Default")];
+        const initial = [createDefaultNode("Haupt-Tab")];
         setHierarchy(initial);
         setActivePath([initial[0].id]);
       }
     } else {
-      const initial = [createDefaultNode("Default")];
+      const initial = [createDefaultNode("Haupt-Tab")];
       setHierarchy(initial);
       setActivePath([initial[0].id]);
     }
@@ -76,8 +73,8 @@ export function PromptMachineApp() {
   }, [hierarchy, isLoaded]);
 
   const findNodeByPath = (path: string[]): TabNode | null => {
-    let current: TabNode | null = null;
     let list = hierarchy;
+    let current: TabNode | null = null;
 
     for (const id of path) {
       current = list.find((node) => node.id === id) || null;
@@ -115,7 +112,7 @@ export function PromptMachineApp() {
 
     updateNodeAtCurrentPath({
       prompts: [newPrompt, ...(currentNode.prompts || [])],
-      content: "", // Clear editor after saving
+      content: "", // Editor nach dem Speichern leeren
     });
   };
 
@@ -158,7 +155,9 @@ export function PromptMachineApp() {
     const updateRecursively = (nodes: TabNode[]): TabNode[] => {
       return nodes.map(node => {
         if (node.id === id) return { ...node, name: newName };
-        if (node.children.length > 0) return { ...node, children: updateRecursively(node.children) };
+        if (node.children && node.children.length > 0) {
+          return { ...node, children: updateRecursively(node.children) };
+        }
         return node;
       });
     };
@@ -166,17 +165,19 @@ export function PromptMachineApp() {
   };
 
   const handleDeleteTab = (id: string, path: string[]) => {
-    if (confirm("Bist du sicher, dass du diesen Tab und alle Unter-Tabs löschen möchtest?")) {
+    if (confirm("Möchtest du diesen Tab und alle Unter-Tabs wirklich löschen?")) {
       const parentPath = path.slice(0, -1);
       const newHierarchy = JSON.parse(JSON.stringify(hierarchy));
       
       let list = newHierarchy;
       let parent: TabNode | null = null;
 
-      for (const pId of parentPath) {
-        parent = list.find((node: TabNode) => node.id === pId);
-        if (!parent) return;
-        list = parent.children;
+      if (parentPath.length > 0) {
+        for (const pId of parentPath) {
+          parent = list.find((node: TabNode) => node.id === pId);
+          if (!parent) return;
+          list = parent.children;
+        }
       }
 
       const index = list.findIndex((n: TabNode) => n.id === id);
@@ -184,11 +185,18 @@ export function PromptMachineApp() {
         list.splice(index, 1);
         setHierarchy(newHierarchy);
         
+        // Wenn der aktive Tab gelöscht wurde, auf den Parent oder ersten Tab springen
         if (activePath.includes(id)) {
           if (list.length > 0) {
             setActivePath([...parentPath, list[0].id]);
-          } else {
+          } else if (parentPath.length > 0) {
             setActivePath(parentPath);
+          } else if (newHierarchy.length > 0) {
+            setActivePath([newHierarchy[0].id]);
+          } else {
+            const initial = [createDefaultNode("Haupt-Tab")];
+            setHierarchy(initial);
+            setActivePath([initial[0].id]);
           }
         }
       }
@@ -213,12 +221,17 @@ export function PromptMachineApp() {
   const currentNode = findNodeByPath(activePath);
 
   return (
-    <div className="flex flex-col min-h-screen bg-background text-foreground transition-colors duration-300">
+    <div className="flex flex-col min-h-screen bg-slate-50 text-foreground transition-colors duration-300">
       {/* Header */}
-      <header className="flex items-center justify-between px-6 py-4 bg-white shadow-sm sticky top-0 z-20">
-        <h1 className="text-2xl font-headline font-bold text-primary tracking-tight">
-          Promptmachine
-        </h1>
+      <header className="flex items-center justify-between px-6 py-4 bg-white border-b shadow-sm sticky top-0 z-30">
+        <div className="flex items-center gap-2">
+          <div className="bg-primary p-2 rounded-lg">
+            <Sparkles className="w-6 h-6 text-white" />
+          </div>
+          <h1 className="text-2xl font-headline font-bold text-slate-800 tracking-tight">
+            Promptmachine
+          </h1>
+        </div>
         <div className="flex items-center gap-2">
           <Button
             variant={isRenameMode ? "default" : "outline"}
@@ -246,8 +259,8 @@ export function PromptMachineApp() {
         </div>
       </header>
 
-      {/* Hierarchy Rows */}
-      <div className="flex flex-col shadow-inner sticky top-[72px] z-10">
+      {/* Navigation - Hierarchische Tabs */}
+      <div className="flex flex-col bg-white border-b sticky top-[73px] z-20 shadow-sm">
         {activePath.map((_, index) => (
           <TabRow
             key={index}
@@ -260,8 +273,10 @@ export function PromptMachineApp() {
             isDeleteMode={isDeleteMode}
             onRename={handleRenameTab}
             onDelete={handleDeleteTab}
+            setIsRenameMode={setIsRenameMode}
           />
         ))}
+        {/* Placeholder für die nächste Ebene */}
         <TabRow
           key={activePath.length}
           level={activePath.length}
@@ -273,74 +288,86 @@ export function PromptMachineApp() {
           isDeleteMode={isDeleteMode}
           onRename={handleRenameTab}
           onDelete={handleDeleteTab}
+          setIsRenameMode={setIsRenameMode}
           isPlaceholderRow={true}
         />
       </div>
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col p-6 max-w-5xl mx-auto w-full gap-8">
-        {/* Prompt Editor Area */}
-        {currentNode && (
-          <div className="flex flex-col gap-4">
-            <div className="bg-white rounded-xl shadow-lg border border-border flex flex-col overflow-hidden">
-              <div className="flex items-center justify-between p-4 border-b bg-slate-50">
-                <span className="font-headline font-semibold text-slate-700">
-                  Editor: <span className="text-accent">{currentNode.name}</span>
-                </span>
-                <div className="flex gap-2">
+      {/* Editor & Historie */}
+      <main className="flex-1 p-6 max-w-6xl mx-auto w-full">
+        {currentNode ? (
+          <div className="flex flex-col gap-10">
+            {/* Editor Sektion */}
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between px-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-8 bg-accent rounded-full" />
+                  <h2 className="text-xl font-headline font-bold text-slate-700">
+                    Editor: <span className="text-accent">{currentNode.name}</span>
+                  </h2>
+                </div>
+                <div className="flex gap-3">
                   <Button
-                    size="sm"
                     variant="outline"
                     onClick={handleExpandPrompt}
                     disabled={isExpanding || !currentNode.content}
                     className="flex items-center gap-2 border-accent text-accent hover:bg-accent/5"
                   >
-                    <Sparkles className={cn("w-4 h-4", isExpanding && "animate-pulse")} />
-                    {isExpanding ? "KI Erweitern" : "KI Erweitern"}
+                    <Sparkles className={cn("w-4 h-4", isExpanding && "animate-spin")} />
+                    {isExpanding ? "KI arbeitet..." : "KI Erweitern"}
                   </Button>
                   <Button
-                    size="sm"
                     onClick={handleSavePrompt}
                     disabled={!currentNode.content.trim()}
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-2 bg-primary shadow-md hover:shadow-lg transition-all"
                   >
                     <Save className="w-4 h-4" />
                     Prompt speichern
                   </Button>
                 </div>
               </div>
-              <div className="min-h-[300px] relative">
+              
+              <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden min-h-[400px] flex flex-col">
                 <Textarea
-                  className="w-full h-full min-h-[300px] p-6 text-lg font-body resize-none border-none focus-visible:ring-0 bg-transparent placeholder:text-slate-300"
-                  placeholder="Schreibe hier deine Prompt-Idee..."
+                  className="flex-1 w-full p-8 text-xl font-body resize-none border-none focus-visible:ring-0 bg-transparent placeholder:text-slate-300 leading-relaxed"
+                  placeholder="Beschreibe hier deine Prompt-Idee... Jeder Tab hat seinen eigenen Speicher!"
                   value={currentNode.content}
                   onChange={(e) => updateNodeAtCurrentPath({ content: e.target.value })}
                 />
               </div>
             </div>
 
-            {/* Saved Prompts History */}
-            <div className="flex flex-col gap-4">
-              <div className="flex items-center gap-2 text-slate-500 font-headline font-semibold px-2">
-                <Clock className="w-5 h-5" />
-                <h2>Gespeicherte Prompts</h2>
+            {/* Historie Sektion */}
+            <div className="flex flex-col gap-6">
+              <div className="flex items-center gap-3 px-2 border-b border-slate-200 pb-4">
+                <Clock className="w-6 h-6 text-slate-400" />
+                <h2 className="text-xl font-headline font-bold text-slate-700">
+                  Gespeicherte Prompts in <span className="text-primary">{currentNode.name}</span>
+                </h2>
+                <span className="ml-auto bg-slate-200 text-slate-600 px-3 py-1 rounded-full text-xs font-bold">
+                  {currentNode.prompts?.length || 0} Einträge
+                </span>
               </div>
               
-              <div className="flex flex-col gap-4">
+              <div className="grid gap-6">
                 {currentNode.prompts && currentNode.prompts.length > 0 ? (
                   currentNode.prompts.map((prompt) => (
-                    <Card key={prompt.id} className="p-4 hover:shadow-md transition-shadow group relative bg-white">
-                      <div className="flex justify-between items-start mb-2">
-                        <span className="text-xs text-slate-400">
-                          {new Date(prompt.createdAt).toLocaleString()}
-                        </span>
-                        <div className="flex gap-2">
+                    <Card key={prompt.id} className="p-6 hover:shadow-lg transition-all border-slate-200 bg-white group relative">
+                      <div className="flex justify-between items-center mb-4">
+                        <div className="flex items-center gap-2 text-slate-400">
+                          <Clock className="w-3 h-3" />
+                          <span className="text-xs font-medium">
+                            {new Date(prompt.createdAt).toLocaleString('de-DE')}
+                          </span>
+                        </div>
+                        <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                           <Button 
-                            variant="ghost" 
+                            variant="secondary" 
                             size="sm" 
                             onClick={() => handleLoadPrompt(prompt.text)}
-                            className="h-8 px-2 text-primary hover:text-primary hover:bg-primary/5"
+                            className="h-8 px-3"
                           >
+                            <Pencil className="w-3 h-3 mr-2" />
                             Bearbeiten
                           </Button>
                           <Button 
@@ -353,21 +380,27 @@ export function PromptMachineApp() {
                           </Button>
                         </div>
                       </div>
-                      <p className="text-slate-700 whitespace-pre-wrap font-body line-clamp-6">
+                      <p className="text-slate-700 whitespace-pre-wrap font-body text-lg leading-relaxed">
                         {prompt.text}
                       </p>
                     </Card>
                   ))
                 ) : (
-                  <div className="text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-400">
-                    Noch keine gespeicherten Prompts für diesen Tab.
+                  <div className="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-dashed border-slate-300 text-slate-400">
+                    <Save className="w-12 h-12 mb-4 opacity-20" />
+                    <p className="text-lg">Noch keine gespeicherten Prompts für diesen Tab.</p>
+                    <p className="text-sm">Nutze den Editor oben, um deine Ideen festzuhalten.</p>
                   </div>
                 )}
               </div>
             </div>
           </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center h-[60vh] text-slate-400">
+            Wähle einen Tab aus, um den Editor zu starten.
+          </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }
@@ -382,6 +415,7 @@ interface TabRowProps {
   isDeleteMode: boolean;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string, path: string[]) => void;
+  setIsRenameMode: (val: boolean) => void;
   isPlaceholderRow?: boolean;
 }
 
@@ -395,67 +429,74 @@ function TabRow({
   isDeleteMode,
   onRename,
   onDelete,
+  setIsRenameMode,
   isPlaceholderRow = false,
 }: TabRowProps) {
   let tabsToShow: TabNode[] = [];
   if (level === 0) {
     tabsToShow = hierarchy;
   } else {
-    let current: TabNode | null = null;
     let list = hierarchy;
     for (let i = 0; i < level; i++) {
-      current = list.find((n) => n.id === activePath[i]) || null;
-      if (!current) break;
-      list = current.children;
+      const parent = list.find((n) => n.id === activePath[i]);
+      if (!parent) return null;
+      list = parent.children || [];
     }
     tabsToShow = list;
   }
 
-  if (isPlaceholderRow && tabsToShow.length === 0 && level > 0 && level === activePath.length) {
-  } else if (isPlaceholderRow) {
-    return null;
+  // Platzhalter-Reihe nur zeigen, wenn wir an der richtigen Hierarchie-Ebene sind
+  if (isPlaceholderRow) {
+    if (level !== activePath.length) return null;
+    if (tabsToShow.length > 0) return null;
   }
 
   return (
-    <div className="flex items-center bg-white border-b overflow-x-auto whitespace-nowrap scrollbar-hide px-4 min-h-[50px]">
-      <div className="flex items-center gap-1">
+    <div className={cn(
+      "flex items-center overflow-x-auto whitespace-nowrap scrollbar-hide px-4",
+      level > 0 ? "bg-slate-50/50 min-h-[45px]" : "bg-white min-h-[55px]"
+    )}>
+      <div className="flex items-center">
         {tabsToShow.map((tab) => {
           const isActive = activePath[level] === tab.id;
+          const fullPath = [...activePath.slice(0, level), tab.id];
+          
           return (
-            <div key={tab.id} className="relative group flex items-center">
-              <Button
-                variant={isActive ? "default" : "ghost"}
-                size="sm"
-                onClick={() => {
-                  const newPath = [...activePath.slice(0, level), tab.id];
-                  setActivePath(newPath);
-                }}
+            <div key={tab.id} className="relative flex items-center group">
+              <div
+                onClick={() => setActivePath(fullPath)}
                 className={cn(
-                  "rounded-none h-[50px] px-6 text-sm font-medium border-b-2 transition-all duration-200",
+                  "cursor-pointer flex items-center px-6 h-full transition-all duration-200 border-b-2 font-medium text-sm",
                   isActive
-                    ? "bg-accent/5 text-accent border-accent hover:bg-accent/10"
-                    : "border-transparent hover:bg-slate-100 text-slate-500 hover:text-slate-900"
+                    ? "bg-accent/5 text-accent border-accent"
+                    : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50",
+                  level === 0 ? "h-[55px]" : "h-[45px]"
                 )}
               >
                 {isRenameMode ? (
-                  <input
-                    className="bg-transparent outline-none border-b border-accent w-24 text-center"
-                    value={tab.name}
-                    autoFocus
-                    onChange={(e) => onRename(tab.id, e.target.value)}
-                    onClick={(e) => e.stopPropagation()}
-                  />
+                  <div className="flex items-center gap-1">
+                    <input
+                      className="bg-white border border-accent rounded px-2 py-0.5 outline-none w-32 shadow-sm text-slate-900"
+                      value={tab.name}
+                      autoFocus
+                      onChange={(e) => onRename(tab.id, e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && setIsRenameMode(false)}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                    <Check className="w-4 h-4 text-green-500" />
+                  </div>
                 ) : (
                   <span>{tab.name}</span>
                 )}
-              </Button>
+              </div>
+
               {isDeleteMode && (
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    onDelete(tab.id, [...activePath.slice(0, level), tab.id]);
+                    onDelete(tab.id, fullPath);
                   }}
-                  className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors z-20 shadow-sm"
+                  className="ml-[-15px] mr-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-all z-10 shadow-lg scale-90 hover:scale-100"
                 >
                   <Trash2 className="w-3 h-3" />
                 </button>
@@ -463,13 +504,14 @@ function TabRow({
             </div>
           );
         })}
+        
         <Button
           variant="ghost"
-          size="icon"
+          size="sm"
           onClick={onAdd}
-          className="h-[50px] w-[50px] rounded-none text-slate-400 hover:text-primary hover:bg-slate-50"
+          className="ml-2 h-8 w-8 p-0 rounded-full text-slate-400 hover:text-primary hover:bg-slate-100"
         >
-          <Plus className="w-5 h-5" />
+          <Plus className="w-4 h-4" />
         </Button>
       </div>
     </div>
