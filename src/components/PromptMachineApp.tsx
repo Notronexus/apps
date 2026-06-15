@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Pencil, Plus, Sparkles, Save, Trash2, Clock, Check, ChevronRight, ChevronUp, ChevronDown, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,7 +22,7 @@ interface TabNode {
   prompts: PromptEntry[];
 }
 
-const STORAGE_KEY = "promptmachine-v9";
+const STORAGE_KEY = "promptmachine-v10";
 
 const createDefaultNode = (name: string): TabNode => ({
   id: Math.random().toString(36).substring(7),
@@ -75,30 +75,24 @@ export function PromptMachineApp() {
   useEffect(() => {
     if (!isLoaded || hierarchy.length === 0) return;
 
-    const nodeExists = (nodes: TabNode[], id: string): boolean => {
+    const findInNodes = (nodes: TabNode[], targetId: string): boolean => {
       for (const node of nodes) {
-        if (node.id === id) return true;
-        if (nodeExists(node.children, id)) return true;
+        if (node.id === targetId) return true;
+        if (findInNodes(node.children, targetId)) return true;
       }
       return false;
     };
 
-    let validPath: string[] = [];
-    for (const id of activePath) {
-      if (nodeExists(hierarchy, id)) {
-        validPath.push(id);
-      } else {
-        break; // Stop at first missing link
+    const validPath = activePath.filter(id => findInNodes(hierarchy, id));
+
+    if (validPath.length !== activePath.length || validPath.length === 0) {
+      if (validPath.length === 0 && hierarchy.length > 0) {
+        setActivePath([hierarchy[0].id]);
+      } else if (validPath.length > 0) {
+        setActivePath(validPath);
       }
     }
-
-    // If path is invalid or empty, reset to first root tab
-    if (validPath.length === 0) {
-      setActivePath([hierarchy[0].id]);
-    } else if (validPath.length !== activePath.length) {
-      setActivePath(validPath);
-    }
-  }, [hierarchy, activePath, isLoaded]);
+  }, [hierarchy, isLoaded]);
 
   const findNodeByPath = (path: string[]): TabNode | null => {
     let list = hierarchy;
@@ -184,7 +178,6 @@ export function PromptMachineApp() {
       const newNode = createDefaultNode(`Tab ${list.length + 1}`);
       list.push(newNode);
       
-      // Update path to the newly created node
       setTimeout(() => setActivePath([...pathUntilParent, newNode.id]), 0);
       return newHierarchy;
     });
@@ -208,16 +201,15 @@ export function PromptMachineApp() {
     setHierarchy(prev => {
       const removeFromNodes = (nodes: TabNode[]): TabNode[] => {
         return nodes
-          .filter((node) => node.id !== idToDelete)
-          .map((node) => ({
+          .filter(node => node.id !== idToDelete)
+          .map(node => ({
             ...node,
-            children: removeFromNodes(node.children),
+            children: removeFromNodes(node.children)
           }));
       };
 
       const newHierarchy = removeFromNodes(JSON.parse(JSON.stringify(prev)));
       
-      // Never allow an empty hierarchy
       if (newHierarchy.length === 0) {
         return [createDefaultNode("Haupt-Tab")];
       }
@@ -275,7 +267,7 @@ export function PromptMachineApp() {
 
       <nav className={cn(
         "bg-white sticky top-[73px] z-40 transition-all duration-300 shadow-sm border-b",
-        isNavCollapsed ? "h-2 border-b-4 border-slate-300" : "min-h-[72px]"
+        isNavCollapsed ? "h-2 border-b-4 border-slate-300 overflow-hidden" : "min-h-[72px]"
       )}>
         {!isNavCollapsed && (
           <div className="flex flex-col">
@@ -334,8 +326,8 @@ export function PromptMachineApp() {
                 />
                 
                 <div className="p-4 bg-slate-50/80 border-t flex flex-col gap-4">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2 text-sm text-slate-400 font-medium overflow-x-auto whitespace-nowrap py-1">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-2 text-sm text-slate-400 font-medium overflow-x-auto whitespace-nowrap py-1 w-full sm:w-auto">
                       {activePath.map((id, idx) => {
                         const node = findNodeByPath(activePath.slice(0, idx + 1));
                         return (
@@ -349,7 +341,7 @@ export function PromptMachineApp() {
                       })}
                     </div>
 
-                    <div className="flex gap-3 flex-shrink-0">
+                    <div className="flex gap-3 flex-shrink-0 ml-auto">
                       <Button
                         variant="outline"
                         onClick={handleExpandPrompt}
@@ -373,7 +365,7 @@ export function PromptMachineApp() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-6 pb-20">
               <div className="flex items-center gap-3 px-2 border-b border-slate-200 pb-4">
                 <Clock className="w-6 h-6 text-slate-400" />
                 <h2 className="text-xl font-headline font-bold text-slate-700">
@@ -494,7 +486,6 @@ function TabRow({
     tabsToShow = parent.children;
   }
 
-  // If we are showing an empty level, only allow adding a new tab if it's the next immediate level
   if (tabsToShow.length === 0 && level > activePath.length) return null;
 
   return (
@@ -511,20 +502,21 @@ function TabRow({
           return (
             <div key={tab.id} className="relative flex items-center shrink-0">
               <div
-                onClick={() => setActivePath(fullPath)}
+                onClick={() => !isDeleteMode && setActivePath(fullPath)}
                 className={cn(
                   "cursor-pointer flex items-center gap-3 px-6 transition-all duration-200 border-b-2 font-medium text-sm select-none",
                   isActive
                     ? "bg-accent/10 text-accent border-accent"
                     : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50",
-                  level === 0 ? "h-[72px]" : "h-[64px]"
+                  level === 0 ? "h-[72px]" : "h-[64px]",
+                  isDeleteMode && "opacity-50"
                 )}
               >
-                <div className="flex flex-col gap-0.5 items-center justify-center">
-                  <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-emerald-500 text-white shadow-sm" title="Prompts">
+                <div className="flex flex-col gap-0.5 items-center justify-center -ml-2">
+                  <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-emerald-500 text-white shadow-sm border border-white" title="Prompts">
                     {tab.prompts?.length || 0}
                   </span>
-                  <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-amber-200 text-amber-900 shadow-sm" title="Unter-Tabs">
+                  <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-amber-600 text-white shadow-sm border border-white" title="Unter-Tabs">
                     {subTabsCount}
                   </span>
                 </div>
@@ -546,17 +538,19 @@ function TabRow({
               </div>
 
               {isDeleteMode && (
-                <button
+                <Button
+                  variant="destructive"
+                  size="icon"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     onDelete(tab.id);
                   }}
-                  className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-2.5 hover:bg-red-600 transition-all z-[100] shadow-xl flex items-center justify-center border-2 border-white active:scale-95"
+                  className="absolute -top-1 right-1 h-8 w-8 rounded-full shadow-2xl z-50 border-2 border-white scale-110"
                   title="Tab löschen"
                 >
-                  <Trash2 className="w-5 h-5" />
-                </button>
+                  <Trash2 className="w-4 h-4" />
+                </Button>
               )}
             </div>
           );
