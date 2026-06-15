@@ -1,6 +1,7 @@
+
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect } from "react";
 import { Pencil, Plus, Sparkles, Save, Trash2, Clock, Check, ChevronRight, ChevronUp, ChevronDown, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,7 +23,7 @@ interface TabNode {
   prompts: PromptEntry[];
 }
 
-const STORAGE_KEY = "promptmachine-v10";
+const STORAGE_KEY = "promptmachine-v11";
 
 const createDefaultNode = (name: string): TabNode => ({
   id: Math.random().toString(36).substring(7),
@@ -71,7 +72,7 @@ export function PromptMachineApp() {
     }
   }, [hierarchy, isLoaded]);
 
-  // Validation Effect for Active Path (Handles cleanup after deletion)
+  // Path Validator: Ensures we don't stay on deleted tabs
   useEffect(() => {
     if (!isLoaded || hierarchy.length === 0) return;
 
@@ -86,10 +87,8 @@ export function PromptMachineApp() {
     const validPath = activePath.filter(id => findInNodes(hierarchy, id));
 
     if (validPath.length !== activePath.length || validPath.length === 0) {
-      if (validPath.length === 0 && hierarchy.length > 0) {
+      if (hierarchy.length > 0) {
         setActivePath([hierarchy[0].id]);
-      } else if (validPath.length > 0) {
-        setActivePath(validPath);
       }
     }
   }, [hierarchy, isLoaded]);
@@ -196,20 +195,22 @@ export function PromptMachineApp() {
   };
 
   const handleDeleteTab = (idToDelete: string) => {
-    if (!confirm("Diesen Tab und alle Unter-Tabs wirklich löschen?")) return;
+    // Immediate feedback through native confirm
+    if (!window.confirm("Diesen Tab und alle seine Inhalte wirklich löschen?")) return;
 
     setHierarchy(prev => {
-      const removeFromNodes = (nodes: TabNode[]): TabNode[] => {
+      const deleteRecursively = (nodes: TabNode[]): TabNode[] => {
         return nodes
           .filter(node => node.id !== idToDelete)
           .map(node => ({
             ...node,
-            children: removeFromNodes(node.children)
+            children: deleteRecursively(node.children)
           }));
       };
 
-      const newHierarchy = removeFromNodes(JSON.parse(JSON.stringify(prev)));
+      const newHierarchy = deleteRecursively(JSON.parse(JSON.stringify(prev)));
       
+      // Ensure we always have at least one tab
       if (newHierarchy.length === 0) {
         return [createDefaultNode("Haupt-Tab")];
       }
@@ -509,7 +510,7 @@ function TabRow({
                     ? "bg-accent/10 text-accent border-accent"
                     : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50",
                   level === 0 ? "h-[72px]" : "h-[64px]",
-                  isDeleteMode && "opacity-50"
+                  isDeleteMode && "bg-red-50 border-red-200 text-red-600 grayscale opacity-80"
                 )}
               >
                 <div className="flex flex-col gap-0.5 items-center justify-center -ml-2">
@@ -538,19 +539,18 @@ function TabRow({
               </div>
 
               {isDeleteMode && (
-                <Button
-                  variant="destructive"
-                  size="icon"
+                <button
+                  type="button"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     onDelete(tab.id);
                   }}
-                  className="absolute -top-1 right-1 h-8 w-8 rounded-full shadow-2xl z-50 border-2 border-white scale-110"
+                  className="absolute -top-1 -right-1 h-9 w-9 bg-red-600 text-white rounded-full flex items-center justify-center shadow-2xl z-[100] border-2 border-white hover:bg-red-700 hover:scale-110 active:scale-90 transition-all"
                   title="Tab löschen"
                 >
-                  <Trash2 className="w-4 h-4" />
-                </Button>
+                  <Trash2 className="w-5 h-5" />
+                </button>
               )}
             </div>
           );
@@ -569,3 +569,4 @@ function TabRow({
     </div>
   );
 }
+
