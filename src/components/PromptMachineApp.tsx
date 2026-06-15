@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Pencil, Plus, Sparkles, Save, Trash2, Clock, Check, ChevronRight } from "lucide-react";
+import { Pencil, Plus, Sparkles, Save, Trash2, Clock, Check, ChevronRight, ChevronUp, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { aiPromptExpander } from "@/ai/flows/ai-prompt-expander";
@@ -39,6 +39,7 @@ export function PromptMachineApp() {
   const [isDeleteMode, setIsDeleteMode] = useState(false);
   const [isExpanding, setIsExpanding] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [isNavCollapsed, setIsNavCollapsed] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -239,25 +240,49 @@ export function PromptMachineApp() {
         </div>
       </header>
 
-      <nav className="flex flex-col bg-white border-b sticky top-[73px] z-40 shadow-sm">
-        {Array.from({ length: activePath.length + 1 }).map((_, index) => (
-          <TabRow
-            key={index}
-            level={index}
-            hierarchy={hierarchy}
-            activePath={activePath}
-            setActivePath={setActivePath}
-            onAdd={() => handleAddTabAtLevel(index)}
-            isRenameMode={isRenameMode}
-            isDeleteMode={isDeleteMode}
-            onRename={handleRenameTab}
-            onDelete={handleDeleteTab}
-            setIsRenameMode={setIsRenameMode}
-          />
-        ))}
+      <nav className={cn(
+        "bg-white sticky top-[73px] z-40 transition-all duration-300 shadow-sm border-b",
+        isNavCollapsed ? "h-2 border-b-4 border-slate-300" : "min-h-[72px]"
+      )}>
+        {!isNavCollapsed && (
+          <div className="flex flex-col">
+            {Array.from({ length: activePath.length + 1 }).map((_, index) => (
+              <TabRow
+                key={index}
+                level={index}
+                hierarchy={hierarchy}
+                activePath={activePath}
+                setActivePath={setActivePath}
+                onAdd={() => handleAddTabAtLevel(index)}
+                isRenameMode={isRenameMode}
+                isDeleteMode={isDeleteMode}
+                onRename={handleRenameTab}
+                onDelete={handleDeleteTab}
+                setIsRenameMode={setIsRenameMode}
+              />
+            ))}
+          </div>
+        )}
+        
+        {/* Toggle Button in der Mitte am unteren Rand */}
+        <div className="absolute left-1/2 -bottom-4 -translate-x-1/2 flex items-center justify-center">
+          <Button
+            variant="secondary"
+            size="icon"
+            onClick={() => setIsNavCollapsed(!isNavCollapsed)}
+            className="w-10 h-8 rounded-full shadow-lg border bg-white hover:bg-slate-50 transition-all"
+            title={isNavCollapsed ? "Tabs ausklappen" : "Tabs einklappen"}
+          >
+            {isNavCollapsed ? (
+              <ChevronDown className="w-5 h-5 text-slate-600" />
+            ) : (
+              <ChevronUp className="w-5 h-5 text-slate-600" />
+            )}
+          </Button>
+        </div>
       </nav>
 
-      <main className="flex-1 p-6 max-w-6xl mx-auto w-full">
+      <main className="flex-1 p-6 max-w-6xl mx-auto w-full pt-12">
         {currentNode ? (
           <div className="flex flex-col gap-10">
             {/* Editor Sektion */}
@@ -277,10 +302,8 @@ export function PromptMachineApp() {
                   onChange={(e) => updateNodeAtCurrentPath({ content: e.target.value })}
                 />
                 
-                {/* Neuer Footer für Breadcrumbs und Buttons */}
                 <div className="p-4 bg-slate-50/80 border-t flex flex-col gap-4">
                   <div className="flex items-center justify-between gap-4">
-                    {/* Breadcrumbs unten links */}
                     <div className="flex items-center gap-2 text-sm text-slate-400 font-medium overflow-x-auto whitespace-nowrap py-1">
                       {activePath.map((id, idx) => {
                         const node = findNodeByPath(activePath.slice(0, idx + 1));
@@ -295,7 +318,6 @@ export function PromptMachineApp() {
                       })}
                     </div>
 
-                    {/* Buttons unten rechts */}
                     <div className="flex gap-3 flex-shrink-0">
                       <Button
                         variant="outline"
@@ -458,13 +480,10 @@ function TabRow({
                   level === 0 ? "h-[72px]" : "h-[64px]"
                 )}
               >
-                {/* Badge Container für Prompt-Anzahl (Grün) und Tab-Anzahl (Hellbraun) */}
                 <div className="flex flex-col gap-1 items-center">
-                  {/* Prompt-Anzahl Badge (Grün) */}
                   <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-emerald-500 text-white shadow-sm -mt-1">
                     {tab.prompts?.length || 0}
                   </span>
-                  {/* Unter-Tab-Anzahl Badge (Hellbraun) */}
                   <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-amber-200 text-amber-900 shadow-sm">
                     {subTabsCount}
                   </span>
