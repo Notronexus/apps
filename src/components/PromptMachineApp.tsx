@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Pencil, Plus, Sparkles, Save, Trash2, Clock, Check, ChevronRight, ChevronUp, ChevronDown, Copy } from "lucide-react";
+import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { aiPromptExpander } from "@/ai/flows/ai-prompt-expander";
@@ -37,7 +37,6 @@ export function PromptMachineApp() {
   const [hierarchy, setHierarchy] = useState<TabNode[]>([]);
   const [activePath, setActivePath] = useState<string[]>([]);
   const [isRenameMode, setIsRenameMode] = useState(false);
-  const [isDeleteMode, setIsDeleteMode] = useState(false);
   const [isExpanding, setIsExpanding] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [isNavCollapsed, setIsNavCollapsed] = useState(false);
@@ -72,7 +71,7 @@ export function PromptMachineApp() {
     }
   }, [hierarchy, isLoaded]);
 
-  // Path Validator: Ensures we don't stay on deleted tabs
+  // Path Validator
   useEffect(() => {
     if (!isLoaded || hierarchy.length === 0) return;
 
@@ -123,9 +122,7 @@ export function PromptMachineApp() {
   };
 
   const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text).catch(err => {
-      // Failed to copy
-    });
+    navigator.clipboard.writeText(text).catch(() => {});
   };
 
   const handleSavePrompt = () => {
@@ -144,16 +141,7 @@ export function PromptMachineApp() {
       content: "", 
     });
 
-    // Auto copy on save
     handleCopy(textToSave);
-  };
-
-  const handleDeletePromptEntry = (promptId: string) => {
-    const currentNode = findNodeByPath(activePath);
-    if (!currentNode) return;
-    updateNodeAtCurrentPath({
-      prompts: (currentNode.prompts || []).filter(p => p.id !== promptId)
-    });
   };
 
   const handleLoadPrompt = (text: string) => {
@@ -195,36 +183,6 @@ export function PromptMachineApp() {
     });
   };
 
-  const handleDeleteTab = (idToDelete: string) => {
-    if (!window.confirm("Diesen Tab und alle seine Unterinhalte wirklich löschen?")) return;
-
-    setHierarchy(prev => {
-      const filterNodes = (nodes: TabNode[]): TabNode[] => {
-        return nodes
-          .filter(node => node.id !== idToDelete)
-          .map(node => ({
-            ...node,
-            children: filterNodes(node.children || [])
-          }));
-      };
-
-      const nextHierarchy = filterNodes(prev);
-      if (nextHierarchy.length === 0) {
-        return [createDefaultNode("Haupt-Tab")];
-      }
-      return nextHierarchy;
-    });
-
-    // Clean up active path immediately if necessary to avoid broken view
-    setActivePath(current => {
-      if (current.includes(idToDelete)) {
-        const idx = current.indexOf(idToDelete);
-        return current.slice(0, idx);
-      }
-      return current;
-    });
-  };
-
   const handleExpandPrompt = async () => {
     const currentNode = findNodeByPath(activePath);
     if (!currentNode || !currentNode.content.trim()) return;
@@ -256,60 +214,47 @@ export function PromptMachineApp() {
           <Button
             variant={isRenameMode ? "default" : "outline"}
             size="icon"
-            onClick={() => { setIsRenameMode(!isRenameMode); setIsDeleteMode(false); }}
+            onClick={() => setIsRenameMode(!isRenameMode)}
             title="Tabs umbenennen"
             className={cn(isRenameMode && "bg-accent hover:bg-accent/90")}
           >
             <Pencil className="w-5 h-5" />
-          </Button>
-          <Button
-            variant={isDeleteMode ? "destructive" : "outline"}
-            size="icon"
-            onClick={() => { setIsDeleteMode(!isDeleteMode); setIsRenameMode(false); }}
-            title="Lösch-Modus aktivieren"
-          >
-            <Trash2 className="w-5 h-5" />
           </Button>
         </div>
       </header>
 
       <nav className={cn(
         "bg-white sticky top-[73px] z-40 transition-all duration-300 shadow-sm border-b",
-        isNavCollapsed ? "h-2 border-b-4 border-slate-300 overflow-hidden" : "min-h-[72px]"
+        isNavCollapsed ? "h-2 border-b-4 border-slate-300" : "min-h-[72px]"
       )}>
-        {!isNavCollapsed && (
-          <div className="flex flex-col">
-            {Array.from({ length: activePath.length + 1 }).map((_, index) => (
-              <TabRow
-                key={index}
-                level={index}
-                hierarchy={hierarchy}
-                activePath={activePath}
-                setActivePath={setActivePath}
-                onAdd={() => handleAddTabAtLevel(index)}
-                isRenameMode={isRenameMode}
-                isDeleteMode={isDeleteMode}
-                onRename={handleRenameTab}
-                onDelete={handleDeleteTab}
-                setIsRenameMode={setIsRenameMode}
-              />
-            ))}
-          </div>
-        )}
+        <div className={cn("flex flex-col", isNavCollapsed && "hidden")}>
+          {Array.from({ length: activePath.length + 1 }).map((_, index) => (
+            <TabRow
+              key={index}
+              level={index}
+              hierarchy={hierarchy}
+              activePath={activePath}
+              setActivePath={setActivePath}
+              onAdd={() => handleAddTabAtLevel(index)}
+              isRenameMode={isRenameMode}
+              onRename={handleRenameTab}
+              setIsRenameMode={setIsRenameMode}
+            />
+          ))}
+        </div>
         
-        {/* Verbesserter Toggle-Button: Weiter nach unten versetzt und markanter */}
-        <div className="absolute left-1/2 -bottom-12 -translate-x-1/2 flex items-center justify-center z-[60]">
+        <div className="absolute left-1/2 -bottom-16 -translate-x-1/2 flex items-center justify-center z-[60]">
           <Button
             variant="secondary"
             size="icon"
             onClick={() => setIsNavCollapsed(!isNavCollapsed)}
-            className="w-14 h-12 rounded-full shadow-2xl border-4 border-slate-200 bg-white hover:bg-slate-50 hover:scale-110 transition-all flex items-center justify-center ring-4 ring-primary/5"
+            className="w-16 h-14 rounded-full shadow-2xl border-4 border-slate-200 bg-white hover:bg-slate-50 hover:scale-110 transition-all flex items-center justify-center ring-4 ring-primary/5"
             title={isNavCollapsed ? "Tabs ausklappen" : "Tabs einklappen"}
           >
             {isNavCollapsed ? (
-              <ChevronDown className="w-7 h-7 text-primary" />
+              <ChevronDown className="w-8 h-8 text-primary" />
             ) : (
-              <ChevronUp className="w-7 h-7 text-primary" />
+              <ChevronUp className="w-8 h-8 text-primary" />
             )}
           </Button>
         </div>
@@ -396,7 +341,7 @@ export function PromptMachineApp() {
                             {new Date(prompt.createdAt).toLocaleString('de-DE')}
                           </span>
                         </div>
-                        <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex gap-2">
                           <Button 
                             variant="outline" 
                             size="sm" 
@@ -414,14 +359,6 @@ export function PromptMachineApp() {
                           >
                             <Pencil className="w-3 h-3 mr-2" />
                             Bearbeiten
-                          </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={() => handleDeletePromptEntry(prompt.id)}
-                            className="h-8 px-2 text-red-500 hover:text-red-600 hover:bg-red-50"
-                          >
-                            <Trash2 className="w-4 h-4" />
                           </Button>
                         </div>
                       </div>
@@ -456,9 +393,7 @@ interface TabRowProps {
   setActivePath: React.Dispatch<React.SetStateAction<string[]>>;
   onAdd: () => void;
   isRenameMode: boolean;
-  isDeleteMode: boolean;
   onRename: (id: string, name: string) => void;
-  onDelete: (id: string) => void;
   setIsRenameMode: (val: boolean) => void;
 }
 
@@ -469,9 +404,7 @@ function TabRow({
   setActivePath,
   onAdd,
   isRenameMode,
-  isDeleteMode,
   onRename,
-  onDelete,
   setIsRenameMode,
 }: TabRowProps) {
   let tabsToShow: TabNode[] = [];
@@ -512,17 +445,15 @@ function TabRow({
           return (
             <div key={tab.id} className="relative flex items-center shrink-0">
               <div
-                onClick={() => !isDeleteMode && setActivePath(fullPath)}
+                onClick={() => setActivePath(fullPath)}
                 className={cn(
-                  "flex items-center gap-3 px-6 transition-all duration-200 border-b-2 font-medium text-sm select-none",
+                  "flex items-center gap-3 px-6 transition-all duration-200 border-b-2 font-medium text-sm select-none cursor-pointer",
                   isActive
                     ? "bg-accent/10 text-accent border-accent"
                     : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50",
-                  level === 0 ? "h-[72px]" : "h-[64px]",
-                  isDeleteMode ? "opacity-30 pointer-events-none grayscale" : "cursor-pointer"
+                  level === 0 ? "h-[72px]" : "h-[64px]"
                 )}
               >
-                {/* Duale Badges */}
                 <div className="flex flex-col gap-0.5 items-center justify-center -ml-2">
                   <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-emerald-500 text-white shadow-sm border border-white" title="Prompts">
                     {promptCount}
@@ -547,24 +478,6 @@ function TabRow({
                   <span className="max-w-[150px] truncate">{tab.name}</span>
                 )}
               </div>
-
-              {/* Robustes Lösch-System: Absolute Überlagerung im Löschmodus */}
-              {isDeleteMode && (
-                <div className="absolute inset-0 z-50 flex items-center justify-center pointer-events-none">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      onDelete(tab.id);
-                    }}
-                    className="pointer-events-auto h-11 w-11 bg-red-600 text-white rounded-full flex items-center justify-center shadow-2xl border-2 border-white hover:bg-red-700 active:scale-90 transition-all cursor-pointer"
-                    title="Tab löschen"
-                  >
-                    <Trash2 className="w-6 h-6" />
-                  </button>
-                </div>
-              )}
             </div>
           );
         })}
