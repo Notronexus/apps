@@ -297,24 +297,25 @@ export function PromptMachineApp() {
           </div>
         )}
         
-        <div className="absolute left-1/2 -bottom-4 -translate-x-1/2 flex items-center justify-center z-50">
+        {/* Verbesserter Toggle-Button: Weiter nach unten versetzt und markanter */}
+        <div className="absolute left-1/2 -bottom-10 -translate-x-1/2 flex items-center justify-center z-[60]">
           <Button
             variant="secondary"
             size="icon"
             onClick={() => setIsNavCollapsed(!isNavCollapsed)}
-            className="w-12 h-10 rounded-full shadow-xl border-2 border-slate-200 bg-white hover:bg-slate-50 transition-all flex items-center justify-center"
+            className="w-14 h-12 rounded-full shadow-2xl border-4 border-slate-200 bg-white hover:bg-slate-50 hover:scale-110 transition-all flex items-center justify-center ring-4 ring-primary/5"
             title={isNavCollapsed ? "Tabs ausklappen" : "Tabs einklappen"}
           >
             {isNavCollapsed ? (
-              <ChevronDown className="w-6 h-6 text-slate-700" />
+              <ChevronDown className="w-7 h-7 text-primary" />
             ) : (
-              <ChevronUp className="w-6 h-6 text-slate-700" />
+              <ChevronUp className="w-7 h-7 text-primary" />
             )}
           </Button>
         </div>
       </nav>
 
-      <main className="flex-1 p-6 max-w-6xl mx-auto w-full pt-12">
+      <main className="flex-1 p-6 max-w-6xl mx-auto w-full pt-16">
         {currentNode ? (
           <div className="flex flex-col gap-10">
             <div className="flex flex-col gap-4">
@@ -581,4 +582,3 @@ function TabRow({
     </div>
   );
 }
-
