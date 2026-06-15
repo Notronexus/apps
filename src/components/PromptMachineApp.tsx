@@ -124,7 +124,7 @@ export function PromptMachineApp() {
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text).catch(err => {
-      // Error is handled by environment
+      // Error handled
     });
   };
 
@@ -144,6 +144,7 @@ export function PromptMachineApp() {
       content: "", 
     });
 
+    // Sofort kopieren
     handleCopy(textToSave);
   };
 
@@ -215,10 +216,13 @@ export function PromptMachineApp() {
       return newHierarchy;
     });
 
-    // Reset path if deleted tab is part of it
-    if (activePath.includes(idToDelete)) {
-      setActivePath([]); // Effect will fix it to the first tab
-    }
+    // Pfad zurücksetzen falls nötig
+    setActivePath(prev => {
+      if (prev.includes(idToDelete)) {
+        return [];
+      }
+      return prev;
+    });
   };
 
   const handleExpandPrompt = async () => {
@@ -516,6 +520,7 @@ function TabRow({
                   isDeleteMode && "opacity-50 grayscale pointer-events-none"
                 )}
               >
+                {/* Duale Badges */}
                 <div className="flex flex-col gap-0.5 items-center justify-center -ml-2">
                   <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-emerald-500 text-white shadow-sm border border-white" title="Prompts">
                     {tab.prompts?.length || 0}
@@ -541,6 +546,7 @@ function TabRow({
                 )}
               </div>
 
+              {/* Lösch-Layer: technisch isoliert */}
               {isDeleteMode && (
                 <div className="absolute inset-0 flex items-center justify-center z-10">
                   <button
