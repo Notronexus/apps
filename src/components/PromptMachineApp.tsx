@@ -22,7 +22,7 @@ interface TabNode {
   prompts: PromptEntry[];
 }
 
-const STORAGE_KEY = "promptmachine-v5";
+const STORAGE_KEY = "promptmachine-v6";
 
 const createDefaultNode = (name: string): TabNode => ({
   id: Math.random().toString(36).substring(7),
@@ -158,36 +158,34 @@ export function PromptMachineApp() {
   const handleDeleteTab = (id: string, fullPath: string[]) => {
     if (!confirm("Diesen Tab und alle Unter-Tabs wirklich löschen?")) return;
 
-    const parentPath = fullPath.slice(0, -1);
-    const newHierarchy = JSON.parse(JSON.stringify(hierarchy));
-    
-    let list = newHierarchy;
-    if (parentPath.length > 0) {
-      for (const pId of parentPath) {
-        const parent = list.find((node: TabNode) => node.id === pId);
-        if (!parent) return;
-        list = parent.children;
+    const deleteFromList = (nodes: TabNode[]): TabNode[] => {
+      const index = nodes.findIndex(n => n.id === id);
+      if (index !== -1) {
+        nodes.splice(index, 1);
+        return nodes;
       }
-    }
+      return nodes.map(node => ({
+        ...node,
+        children: deleteFromList([...node.children])
+      }));
+    };
 
-    const index = list.findIndex((n: TabNode) => n.id === id);
-    if (index !== -1) {
-      list.splice(index, 1);
-      setHierarchy(newHierarchy);
-      
-      const currentActiveStr = activePath.join(',');
-      const deletedPathStr = fullPath.join(',');
-      
-      if (currentActiveStr.startsWith(deletedPathStr)) {
-        if (parentPath.length > 0) {
-          setActivePath(parentPath);
-        } else if (newHierarchy.length > 0) {
-          setActivePath([newHierarchy[0].id]);
-        } else {
-          const initial = [createDefaultNode("Haupt-Tab")];
-          setHierarchy(initial);
-          setActivePath([initial[0].id]);
-        }
+    const newHierarchy = deleteFromList(JSON.parse(JSON.stringify(hierarchy)));
+    setHierarchy(newHierarchy);
+    
+    const currentActiveStr = activePath.join(',');
+    const deletedPathStr = fullPath.join(',');
+    
+    if (currentActiveStr.startsWith(deletedPathStr)) {
+      const parentPath = fullPath.slice(0, -1);
+      if (parentPath.length > 0) {
+        setActivePath(parentPath);
+      } else if (newHierarchy.length > 0) {
+        setActivePath([newHierarchy[0].id]);
+      } else {
+        const initial = [createDefaultNode("Haupt-Tab")];
+        setHierarchy(initial);
+        setActivePath([initial[0].id]);
       }
     }
   };
@@ -233,7 +231,7 @@ export function PromptMachineApp() {
             variant={isDeleteMode ? "destructive" : "outline"}
             size="icon"
             onClick={() => { setIsDeleteMode(!isDeleteMode); setIsRenameMode(false); }}
-            title="Lösch-Modus"
+            title="Lösch-Modus aktivieren"
           >
             <Trash2 className="w-5 h-5" />
           </Button>
@@ -264,8 +262,7 @@ export function PromptMachineApp() {
           </div>
         )}
         
-        {/* Toggle Button in der Mitte am unteren Rand */}
-        <div className="absolute left-1/2 -bottom-4 -translate-x-1/2 flex items-center justify-center">
+        <div className="absolute left-1/2 -bottom-4 -translate-x-1/2 flex items-center justify-center z-50">
           <Button
             variant="secondary"
             size="icon"
@@ -285,7 +282,6 @@ export function PromptMachineApp() {
       <main className="flex-1 p-6 max-w-6xl mx-auto w-full pt-12">
         {currentNode ? (
           <div className="flex flex-col gap-10">
-            {/* Editor Sektion */}
             <div className="flex flex-col gap-4">
               <div className="flex items-center gap-2 px-2">
                 <div className="w-2 h-8 bg-accent rounded-full" />
@@ -342,7 +338,6 @@ export function PromptMachineApp() {
               </div>
             </div>
 
-            {/* Historie Sektion */}
             <div className="flex flex-col gap-6">
               <div className="flex items-center gap-3 px-2 border-b border-slate-200 pb-4">
                 <Clock className="w-6 h-6 text-slate-400" />
@@ -469,7 +464,7 @@ function TabRow({
           const subTabsCount = tab.children?.length || 0;
           
           return (
-            <div key={tab.id} className="relative flex items-center shrink-0">
+            <div key={tab.id} className="relative flex items-center shrink-0 group">
               <div
                 onClick={() => setActivePath(fullPath)}
                 className={cn(
@@ -480,24 +475,23 @@ function TabRow({
                   level === 0 ? "h-[72px]" : "h-[64px]"
                 )}
               >
-                <div className="flex flex-col gap-1 items-center">
-                  <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-emerald-500 text-white shadow-sm -mt-1">
+                <div className="flex flex-col gap-0.5 items-center justify-center">
+                  <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-emerald-500 text-white shadow-sm" title="Prompts">
                     {tab.prompts?.length || 0}
                   </span>
-                  <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-amber-200 text-amber-900 shadow-sm">
+                  <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-amber-200 text-amber-900 shadow-sm" title="Unter-Tabs">
                     {subTabsCount}
                   </span>
                 </div>
 
                 {isRenameMode && isActive ? (
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
                     <input
                       className="bg-white border border-accent rounded px-2 py-0.5 outline-none w-32 shadow-sm text-slate-900"
                       value={tab.name}
                       autoFocus
                       onChange={(e) => onRename(tab.id, e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && setIsRenameMode(false)}
-                      onClick={(e) => e.stopPropagation()}
                     />
                     <Check className="w-4 h-4 text-green-500" />
                   </div>
@@ -509,11 +503,13 @@ function TabRow({
               {isDeleteMode && (
                 <button
                   onClick={(e) => {
+                    e.preventDefault();
                     e.stopPropagation();
                     onDelete(tab.id, fullPath);
                   }}
-                  className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-1.5 hover:bg-red-600 transition-all z-20 shadow-lg"
-                  style={{ transform: 'scale(0.8)' }}
+                  className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-2 hover:bg-red-600 transition-all z-[60] shadow-xl flex items-center justify-center"
+                  style={{ transform: 'scale(0.9)' }}
+                  title="Tab löschen"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
