@@ -23,7 +23,7 @@ interface TabNode {
   prompts: PromptEntry[];
 }
 
-const STORAGE_KEY = "promptmachine-v13";
+const STORAGE_KEY = "promptmachine-v15";
 
 const createDefaultNode = (name: string): TabNode => ({
   id: Math.random().toString(36).substring(7),
@@ -124,7 +124,7 @@ export function PromptMachineApp() {
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text).catch(err => {
-      // Error handled
+      // Failed to copy
     });
   };
 
@@ -144,7 +144,7 @@ export function PromptMachineApp() {
       content: "", 
     });
 
-    // Sofort kopieren
+    // Auto copy on save
     handleCopy(textToSave);
   };
 
@@ -152,7 +152,7 @@ export function PromptMachineApp() {
     const currentNode = findNodeByPath(activePath);
     if (!currentNode) return;
     updateNodeAtCurrentPath({
-      prompts: currentNode.prompts.filter(p => p.id !== promptId)
+      prompts: (currentNode.prompts || []).filter(p => p.id !== promptId)
     });
   };
 
@@ -199,29 +199,29 @@ export function PromptMachineApp() {
     if (!window.confirm("Diesen Tab und alle seine Unterinhalte wirklich löschen?")) return;
 
     setHierarchy(prev => {
-      const removeFromList = (nodes: TabNode[]): TabNode[] => {
+      const filterNodes = (nodes: TabNode[]): TabNode[] => {
         return nodes
           .filter(node => node.id !== idToDelete)
           .map(node => ({
             ...node,
-            children: removeFromList(node.children || [])
+            children: filterNodes(node.children || [])
           }));
       };
 
-      const newHierarchy = removeFromList(JSON.parse(JSON.stringify(prev)));
-      
-      if (newHierarchy.length === 0) {
+      const nextHierarchy = filterNodes(prev);
+      if (nextHierarchy.length === 0) {
         return [createDefaultNode("Haupt-Tab")];
       }
-      return newHierarchy;
+      return nextHierarchy;
     });
 
-    // Pfad zurücksetzen falls nötig
-    setActivePath(prev => {
-      if (prev.includes(idToDelete)) {
-        return [];
+    // Clean up active path immediately if necessary
+    setActivePath(current => {
+      if (current.includes(idToDelete)) {
+        const idx = current.indexOf(idToDelete);
+        return current.slice(0, idx);
       }
-      return prev;
+      return current;
     });
   };
 
@@ -233,7 +233,7 @@ export function PromptMachineApp() {
       const expanded = await aiPromptExpander({ briefPromptIdea: currentNode.content });
       updateNodeAtCurrentPath({ content: expanded });
     } catch (error) {
-      // Expansion failed
+      // Failed to expand
     } finally {
       setIsExpanding(false);
     }
@@ -506,24 +506,25 @@ function TabRow({
           const isActive = activePath[level] === tab.id;
           const fullPath = [...activePath.slice(0, level), tab.id];
           const subTabsCount = tab.children?.length || 0;
+          const promptCount = tab.prompts?.length || 0;
           
           return (
             <div key={tab.id} className="relative flex items-center shrink-0">
               <div
                 onClick={() => !isDeleteMode && setActivePath(fullPath)}
                 className={cn(
-                  "cursor-pointer flex items-center gap-3 px-6 transition-all duration-200 border-b-2 font-medium text-sm select-none",
+                  "flex items-center gap-3 px-6 transition-all duration-200 border-b-2 font-medium text-sm select-none",
                   isActive
                     ? "bg-accent/10 text-accent border-accent"
                     : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50",
                   level === 0 ? "h-[72px]" : "h-[64px]",
-                  isDeleteMode && "opacity-50 grayscale pointer-events-none"
+                  isDeleteMode ? "pointer-events-none opacity-40 grayscale" : "cursor-pointer"
                 )}
               >
                 {/* Duale Badges */}
                 <div className="flex flex-col gap-0.5 items-center justify-center -ml-2">
                   <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-emerald-500 text-white shadow-sm border border-white" title="Prompts">
-                    {tab.prompts?.length || 0}
+                    {promptCount}
                   </span>
                   <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-amber-600 text-white shadow-sm border border-white" title="Unter-Tabs">
                     {subTabsCount}
@@ -546,9 +547,9 @@ function TabRow({
                 )}
               </div>
 
-              {/* Lösch-Layer: technisch isoliert */}
+              {/* Robustes Lösch-System: Absolute Überlagerung */}
               {isDeleteMode && (
-                <div className="absolute inset-0 flex items-center justify-center z-10">
+                <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
                   <button
                     type="button"
                     onClick={(e) => {
@@ -556,10 +557,10 @@ function TabRow({
                       e.stopPropagation();
                       onDelete(tab.id);
                     }}
-                    className="h-10 w-10 bg-red-600 text-white rounded-full flex items-center justify-center shadow-xl border-2 border-white hover:bg-red-700 hover:scale-110 active:scale-90 transition-all cursor-pointer pointer-events-auto"
+                    className="h-10 w-10 bg-red-600 text-white rounded-full flex items-center justify-center shadow-2xl border-2 border-white hover:bg-red-700 hover:scale-110 active:scale-90 transition-all pointer-events-auto cursor-pointer"
                     title="Tab löschen"
                   >
-                    <Trash2 className="w-6 h-6" />
+                    <Trash2 className="w-5 h-5" />
                   </button>
                 </div>
               )}
