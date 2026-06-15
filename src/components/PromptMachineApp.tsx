@@ -40,7 +40,6 @@ export function PromptMachineApp() {
   const [isExpanding, setIsExpanding] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Initialisierung
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
@@ -63,7 +62,6 @@ export function PromptMachineApp() {
     setIsLoaded(true);
   }, []);
 
-  // Speichern
   useEffect(() => {
     if (isLoaded) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(hierarchy));
@@ -176,7 +174,6 @@ export function PromptMachineApp() {
       list.splice(index, 1);
       setHierarchy(newHierarchy);
       
-      // Falls der aktive Tab oder einer seiner Parents gelöscht wurde, Navigation anpassen
       const currentActiveStr = activePath.join(',');
       const deletedPathStr = fullPath.join(',');
       
@@ -212,7 +209,6 @@ export function PromptMachineApp() {
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-foreground">
-      {/* Header */}
       <header className="flex items-center justify-between px-6 py-4 bg-white border-b shadow-sm sticky top-0 z-50">
         <div className="flex items-center gap-2">
           <div className="bg-primary p-2 rounded-lg">
@@ -243,7 +239,6 @@ export function PromptMachineApp() {
         </div>
       </header>
 
-      {/* Navigation - Hierarchische Zeilen */}
       <nav className="flex flex-col bg-white border-b sticky top-[73px] z-40 shadow-sm">
         {Array.from({ length: activePath.length + 1 }).map((_, index) => (
           <TabRow
@@ -262,62 +257,66 @@ export function PromptMachineApp() {
         ))}
       </nav>
 
-      {/* Editor & Historie */}
       <main className="flex-1 p-6 max-w-6xl mx-auto w-full">
         {currentNode ? (
           <div className="flex flex-col gap-10">
-            {/* Breadcrumb für Kontext */}
-            <div className="flex items-center gap-2 text-sm text-slate-400 font-medium">
-              {activePath.map((id, idx) => {
-                const node = findNodeByPath(activePath.slice(0, idx + 1));
-                return (
-                  <React.Fragment key={id}>
-                    <span className={idx === activePath.length - 1 ? "text-accent font-bold" : ""}>
-                      {node?.name}
-                    </span>
-                    {idx < activePath.length - 1 && <ChevronRight className="w-4 h-4" />}
-                  </React.Fragment>
-                );
-              })}
-            </div>
-
             {/* Editor Sektion */}
             <div className="flex flex-col gap-4">
-              <div className="flex items-center justify-between px-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-8 bg-accent rounded-full" />
-                  <h2 className="text-xl font-headline font-bold text-slate-700">
-                    Editor
-                  </h2>
-                </div>
-                <div className="flex gap-3">
-                  <Button
-                    variant="outline"
-                    onClick={handleExpandPrompt}
-                    disabled={isExpanding || !currentNode.content}
-                    className="flex items-center gap-2 border-accent text-accent hover:bg-accent/5"
-                  >
-                    <Sparkles className={cn("w-4 h-4", isExpanding && "animate-spin")} />
-                    {isExpanding ? "KI arbeitet..." : "KI Erweitern"}
-                  </Button>
-                  <Button
-                    onClick={handleSavePrompt}
-                    disabled={!currentNode.content.trim()}
-                    className="flex items-center gap-2 bg-primary shadow-md hover:shadow-lg transition-all"
-                  >
-                    <Save className="w-4 h-4" />
-                    Prompt speichern
-                  </Button>
-                </div>
+              <div className="flex items-center gap-2 px-2">
+                <div className="w-2 h-8 bg-accent rounded-full" />
+                <h2 className="text-xl font-headline font-bold text-slate-700">
+                  Editor
+                </h2>
               </div>
               
-              <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden min-h-[400px] flex flex-col">
+              <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden min-h-[500px] flex flex-col">
                 <Textarea
                   className="flex-1 w-full p-8 text-xl font-body resize-none border-none focus-visible:ring-0 bg-transparent placeholder:text-slate-300 leading-relaxed"
                   placeholder={`In "${currentNode.name}" schreiben...`}
                   value={currentNode.content}
                   onChange={(e) => updateNodeAtCurrentPath({ content: e.target.value })}
                 />
+                
+                {/* Neuer Footer für Breadcrumbs und Buttons */}
+                <div className="p-4 bg-slate-50/80 border-t flex flex-col gap-4">
+                  <div className="flex items-center justify-between gap-4">
+                    {/* Breadcrumbs unten links */}
+                    <div className="flex items-center gap-2 text-sm text-slate-400 font-medium overflow-x-auto whitespace-nowrap py-1">
+                      {activePath.map((id, idx) => {
+                        const node = findNodeByPath(activePath.slice(0, idx + 1));
+                        return (
+                          <React.Fragment key={id}>
+                            <span className={idx === activePath.length - 1 ? "text-accent font-bold" : ""}>
+                              {node?.name}
+                            </span>
+                            {idx < activePath.length - 1 && <ChevronRight className="w-4 h-4 flex-shrink-0" />}
+                          </React.Fragment>
+                        );
+                      })}
+                    </div>
+
+                    {/* Buttons unten rechts */}
+                    <div className="flex gap-3 flex-shrink-0">
+                      <Button
+                        variant="outline"
+                        onClick={handleExpandPrompt}
+                        disabled={isExpanding || !currentNode.content}
+                        className="flex items-center gap-2 border-accent text-accent hover:bg-accent/5"
+                      >
+                        <Sparkles className={cn("w-4 h-4", isExpanding && "animate-spin")} />
+                        {isExpanding ? "KI arbeitet..." : "KI Erweitern"}
+                      </Button>
+                      <Button
+                        onClick={handleSavePrompt}
+                        disabled={!currentNode.content.trim()}
+                        className="flex items-center gap-2 bg-primary shadow-md hover:shadow-lg transition-all"
+                      >
+                        <Save className="w-4 h-4" />
+                        Prompt speichern
+                      </Button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -439,29 +438,37 @@ function TabRow({
   return (
     <div className={cn(
       "flex items-center overflow-x-auto whitespace-nowrap scrollbar-hide px-4 border-b last:border-b-0",
-      level > 0 ? "bg-slate-50/80 min-h-[48px]" : "bg-white min-h-[56px]"
+      level > 0 ? "bg-slate-50/80 min-h-[64px]" : "bg-white min-h-[72px]"
     )}>
       <div className="flex items-center gap-1">
         {tabsToShow.map((tab) => {
           const isActive = activePath[level] === tab.id;
           const fullPath = [...activePath.slice(0, level), tab.id];
+          const subTabsCount = tab.children?.length || 0;
           
           return (
             <div key={tab.id} className="relative flex items-center shrink-0">
               <div
                 onClick={() => setActivePath(fullPath)}
                 className={cn(
-                  "cursor-pointer flex items-center gap-2 px-6 transition-all duration-200 border-b-2 font-medium text-sm",
+                  "cursor-pointer flex items-center gap-3 px-6 transition-all duration-200 border-b-2 font-medium text-sm",
                   isActive
                     ? "bg-accent/10 text-accent border-accent"
                     : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50",
-                  level === 0 ? "h-[56px]" : "h-[48px]"
+                  level === 0 ? "h-[72px]" : "h-[64px]"
                 )}
               >
-                {/* Prompt-Anzahl Badge */}
-                <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-500 group-hover:bg-slate-300">
-                  {tab.prompts?.length || 0}
-                </span>
+                {/* Badge Container für Prompt-Anzahl (Grün) und Tab-Anzahl (Hellbraun) */}
+                <div className="flex flex-col gap-1 items-center">
+                  {/* Prompt-Anzahl Badge (Grün) */}
+                  <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-emerald-500 text-white shadow-sm -mt-1">
+                    {tab.prompts?.length || 0}
+                  </span>
+                  {/* Unter-Tab-Anzahl Badge (Hellbraun) */}
+                  <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-amber-200 text-amber-900 shadow-sm">
+                    {subTabsCount}
+                  </span>
+                </div>
 
                 {isRenameMode && isActive ? (
                   <div className="flex items-center gap-1">
@@ -476,7 +483,7 @@ function TabRow({
                     <Check className="w-4 h-4 text-green-500" />
                   </div>
                 ) : (
-                  <span>{tab.name}</span>
+                  <span className="max-w-[150px] truncate">{tab.name}</span>
                 )}
               </div>
 
