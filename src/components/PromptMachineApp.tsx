@@ -22,7 +22,7 @@ interface TabNode {
   prompts: PromptEntry[];
 }
 
-const STORAGE_KEY = "promptmachine-v8";
+const STORAGE_KEY = "promptmachine-v9";
 
 const createDefaultNode = (name: string): TabNode => ({
   id: Math.random().toString(36).substring(7),
@@ -41,6 +41,7 @@ export function PromptMachineApp() {
   const [isLoaded, setIsLoaded] = useState(false);
   const [isNavCollapsed, setIsNavCollapsed] = useState(false);
 
+  // Initial Load
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
@@ -63,11 +64,41 @@ export function PromptMachineApp() {
     setIsLoaded(true);
   }, []);
 
+  // Sync to LocalStorage
   useEffect(() => {
     if (isLoaded) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(hierarchy));
     }
   }, [hierarchy, isLoaded]);
+
+  // Validation Effect for Active Path (Handles cleanup after deletion)
+  useEffect(() => {
+    if (!isLoaded || hierarchy.length === 0) return;
+
+    const nodeExists = (nodes: TabNode[], id: string): boolean => {
+      for (const node of nodes) {
+        if (node.id === id) return true;
+        if (nodeExists(node.children, id)) return true;
+      }
+      return false;
+    };
+
+    let validPath: string[] = [];
+    for (const id of activePath) {
+      if (nodeExists(hierarchy, id)) {
+        validPath.push(id);
+      } else {
+        break; // Stop at first missing link
+      }
+    }
+
+    // If path is invalid or empty, reset to first root tab
+    if (validPath.length === 0) {
+      setActivePath([hierarchy[0].id]);
+    } else if (validPath.length !== activePath.length) {
+      setActivePath(validPath);
+    }
+  }, [hierarchy, activePath, isLoaded]);
 
   const findNodeByPath = (path: string[]): TabNode | null => {
     let list = hierarchy;
@@ -81,19 +112,21 @@ export function PromptMachineApp() {
   };
 
   const updateNodeAtCurrentPath = (updates: Partial<TabNode>) => {
-    const newHierarchy = JSON.parse(JSON.stringify(hierarchy));
-    let list = newHierarchy;
-    let current: TabNode | null = null;
+    setHierarchy(prev => {
+      const newHierarchy = JSON.parse(JSON.stringify(prev));
+      let list = newHierarchy;
+      let current: TabNode | null = null;
 
-    for (const id of activePath) {
-      current = list.find((node: TabNode) => node.id === id);
-      if (!current) return;
-      if (id === activePath[activePath.length - 1]) {
-        Object.assign(current, updates);
+      for (const id of activePath) {
+        current = list.find((node: TabNode) => node.id === id);
+        if (!current) return prev;
+        if (id === activePath[activePath.length - 1]) {
+          Object.assign(current, updates);
+        }
+        list = current.children;
       }
-      list = current.children;
-    }
-    setHierarchy(newHierarchy);
+      return newHierarchy;
+    });
   };
 
   const handleCopy = (text: string) => {
@@ -135,78 +168,61 @@ export function PromptMachineApp() {
   };
 
   const handleAddTabAtLevel = (levelIndex: number) => {
-    const newHierarchy = JSON.parse(JSON.stringify(hierarchy));
-    const pathUntilParent = activePath.slice(0, levelIndex);
-    
-    let list = newHierarchy;
-    let parent: TabNode | null = null;
+    setHierarchy(prev => {
+      const newHierarchy = JSON.parse(JSON.stringify(prev));
+      const pathUntilParent = activePath.slice(0, levelIndex);
+      
+      let list = newHierarchy;
+      let parent: TabNode | null = null;
 
-    for (const id of pathUntilParent) {
-      parent = list.find((node: TabNode) => node.id === id);
-      if (!parent) return;
-      list = parent.children;
-    }
+      for (const id of pathUntilParent) {
+        parent = list.find((node: TabNode) => node.id === id);
+        if (!parent) return prev;
+        list = parent.children;
+      }
 
-    const newNode = createDefaultNode(`Tab ${list.length + 1}`);
-    list.push(newNode);
-    
-    setHierarchy(newHierarchy);
-    setActivePath([...pathUntilParent, newNode.id]);
+      const newNode = createDefaultNode(`Tab ${list.length + 1}`);
+      list.push(newNode);
+      
+      // Update path to the newly created node
+      setTimeout(() => setActivePath([...pathUntilParent, newNode.id]), 0);
+      return newHierarchy;
+    });
   };
 
   const handleRenameTab = (id: string, newName: string) => {
-    const updateRecursively = (nodes: TabNode[]): TabNode[] => {
-      return nodes.map(node => {
-        if (node.id === id) return { ...node, name: newName };
-        return { ...node, children: updateRecursively(node.children) };
-      });
-    };
-    setHierarchy(updateRecursively(hierarchy));
+    setHierarchy(prev => {
+      const updateRecursively = (nodes: TabNode[]): TabNode[] => {
+        return nodes.map(node => {
+          if (node.id === id) return { ...node, name: newName };
+          return { ...node, children: updateRecursively(node.children) };
+        });
+      };
+      return updateRecursively(prev);
+    });
   };
 
   const handleDeleteTab = (idToDelete: string) => {
     if (!confirm("Diesen Tab und alle Unter-Tabs wirklich löschen?")) return;
 
-    const removeFromNodes = (nodes: TabNode[]): TabNode[] => {
-      return nodes
-        .filter((node) => node.id !== idToDelete)
-        .map((node) => ({
-          ...node,
-          children: removeFromNodes(node.children),
-        }));
-    };
+    setHierarchy(prev => {
+      const removeFromNodes = (nodes: TabNode[]): TabNode[] => {
+        return nodes
+          .filter((node) => node.id !== idToDelete)
+          .map((node) => ({
+            ...node,
+            children: removeFromNodes(node.children),
+          }));
+      };
 
-    const newHierarchy = removeFromNodes(JSON.parse(JSON.stringify(hierarchy)));
-    setHierarchy(newHierarchy);
-
-    const nodeExists = (nodes: TabNode[], id: string): boolean => {
-      for (const node of nodes) {
-        if (node.id === id) return true;
-        if (nodeExists(node.children, id)) return true;
+      const newHierarchy = removeFromNodes(JSON.parse(JSON.stringify(prev)));
+      
+      // Never allow an empty hierarchy
+      if (newHierarchy.length === 0) {
+        return [createDefaultNode("Haupt-Tab")];
       }
-      return false;
-    };
-
-    let validPath: string[] = [];
-    for (const id of activePath) {
-      if (nodeExists(newHierarchy, id)) {
-        validPath.push(id);
-      } else {
-        break; 
-      }
-    }
-
-    if (validPath.length === 0) {
-      if (newHierarchy.length > 0) {
-        setActivePath([newHierarchy[0].id]);
-      } else {
-        const initial = [createDefaultNode("Haupt-Tab")];
-        setHierarchy(initial);
-        setActivePath([initial[0].id]);
-      }
-    } else {
-      setActivePath(validPath);
-    }
+      return newHierarchy;
+    });
   };
 
   const handleExpandPrompt = async () => {
@@ -478,6 +494,7 @@ function TabRow({
     tabsToShow = parent.children;
   }
 
+  // If we are showing an empty level, only allow adding a new tab if it's the next immediate level
   if (tabsToShow.length === 0 && level > activePath.length) return null;
 
   return (
@@ -492,11 +509,11 @@ function TabRow({
           const subTabsCount = tab.children?.length || 0;
           
           return (
-            <div key={tab.id} className="relative flex items-center shrink-0 group">
+            <div key={tab.id} className="relative flex items-center shrink-0">
               <div
                 onClick={() => setActivePath(fullPath)}
                 className={cn(
-                  "cursor-pointer flex items-center gap-3 px-6 transition-all duration-200 border-b-2 font-medium text-sm",
+                  "cursor-pointer flex items-center gap-3 px-6 transition-all duration-200 border-b-2 font-medium text-sm select-none",
                   isActive
                     ? "bg-accent/10 text-accent border-accent"
                     : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50",
@@ -535,8 +552,7 @@ function TabRow({
                     e.stopPropagation();
                     onDelete(tab.id);
                   }}
-                  className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-2.5 hover:bg-red-600 transition-all z-[100] shadow-2xl flex items-center justify-center border-2 border-white"
-                  style={{ transform: 'scale(1.0)' }}
+                  className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-2.5 hover:bg-red-600 transition-all z-[100] shadow-xl flex items-center justify-center border-2 border-white active:scale-95"
                   title="Tab löschen"
                 >
                   <Trash2 className="w-5 h-5" />
