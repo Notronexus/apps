@@ -23,7 +23,7 @@ interface TabNode {
   prompts: PromptEntry[];
 }
 
-const STORAGE_KEY = "promptmachine-v15";
+const STORAGE_KEY = "promptmachine-v16";
 
 const createDefaultNode = (name: string): TabNode => ({
   id: Math.random().toString(36).substring(7),
@@ -215,7 +215,7 @@ export function PromptMachineApp() {
       return nextHierarchy;
     });
 
-    // Clean up active path immediately if necessary
+    // Clean up active path immediately if necessary to avoid broken view
     setActivePath(current => {
       if (current.includes(idToDelete)) {
         const idx = current.indexOf(idToDelete);
@@ -518,7 +518,7 @@ function TabRow({
                     ? "bg-accent/10 text-accent border-accent"
                     : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50",
                   level === 0 ? "h-[72px]" : "h-[64px]",
-                  isDeleteMode ? "pointer-events-none opacity-40 grayscale" : "cursor-pointer"
+                  isDeleteMode ? "opacity-30 pointer-events-none grayscale" : "cursor-pointer"
                 )}
               >
                 {/* Duale Badges */}
@@ -547,9 +547,9 @@ function TabRow({
                 )}
               </div>
 
-              {/* Robustes Lösch-System: Absolute Überlagerung */}
+              {/* Robustes Lösch-System: Absolute Überlagerung im Löschmodus */}
               {isDeleteMode && (
-                <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
+                <div className="absolute inset-0 z-50 flex items-center justify-center pointer-events-none">
                   <button
                     type="button"
                     onClick={(e) => {
@@ -557,10 +557,10 @@ function TabRow({
                       e.stopPropagation();
                       onDelete(tab.id);
                     }}
-                    className="h-10 w-10 bg-red-600 text-white rounded-full flex items-center justify-center shadow-2xl border-2 border-white hover:bg-red-700 hover:scale-110 active:scale-90 transition-all pointer-events-auto cursor-pointer"
+                    className="pointer-events-auto h-11 w-11 bg-red-600 text-white rounded-full flex items-center justify-center shadow-2xl border-2 border-white hover:bg-red-700 active:scale-90 transition-all cursor-pointer"
                     title="Tab löschen"
                   >
-                    <Trash2 className="w-5 h-5" />
+                    <Trash2 className="w-6 h-6" />
                   </button>
                 </div>
               )}
