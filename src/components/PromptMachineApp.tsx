@@ -23,7 +23,7 @@ interface TabNode {
   prompts: PromptEntry[];
 }
 
-const STORAGE_KEY = "promptmachine-v11";
+const STORAGE_KEY = "promptmachine-v12";
 
 const createDefaultNode = (name: string): TabNode => ({
   id: Math.random().toString(36).substring(7),
@@ -91,7 +91,7 @@ export function PromptMachineApp() {
         setActivePath([hierarchy[0].id]);
       }
     }
-  }, [hierarchy, isLoaded]);
+  }, [hierarchy, isLoaded, activePath]);
 
   const findNodeByPath = (path: string[]): TabNode | null => {
     let list = hierarchy;
@@ -195,22 +195,23 @@ export function PromptMachineApp() {
   };
 
   const handleDeleteTab = (idToDelete: string) => {
-    // Immediate feedback through native confirm
     if (!window.confirm("Diesen Tab und alle seine Inhalte wirklich löschen?")) return;
 
     setHierarchy(prev => {
       const deleteRecursively = (nodes: TabNode[]): TabNode[] => {
-        return nodes
-          .filter(node => node.id !== idToDelete)
-          .map(node => ({
+        return nodes.reduce((acc: TabNode[], node) => {
+          if (node.id === idToDelete) {
+            return acc; // Tab überspringen = löschen
+          }
+          return [...acc, {
             ...node,
-            children: deleteRecursively(node.children)
-          }));
+            children: deleteRecursively(node.children || [])
+          }];
+        }, []);
       };
 
       const newHierarchy = deleteRecursively(JSON.parse(JSON.stringify(prev)));
       
-      // Ensure we always have at least one tab
       if (newHierarchy.length === 0) {
         return [createDefaultNode("Haupt-Tab")];
       }
@@ -546,7 +547,7 @@ function TabRow({
                     e.stopPropagation();
                     onDelete(tab.id);
                   }}
-                  className="absolute -top-1 -right-1 h-9 w-9 bg-red-600 text-white rounded-full flex items-center justify-center shadow-2xl z-[100] border-2 border-white hover:bg-red-700 hover:scale-110 active:scale-90 transition-all"
+                  className="absolute -top-1 -right-1 h-9 w-9 bg-red-600 text-white rounded-full flex items-center justify-center shadow-2xl z-[100] border-2 border-white hover:bg-red-700 hover:scale-110 active:scale-90 transition-all cursor-pointer"
                   title="Tab löschen"
                 >
                   <Trash2 className="w-5 h-5" />
@@ -569,4 +570,3 @@ function TabRow({
     </div>
   );
 }
-
