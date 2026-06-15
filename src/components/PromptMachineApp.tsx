@@ -298,7 +298,7 @@ export function PromptMachineApp() {
         )}
         
         {/* Verbesserter Toggle-Button: Weiter nach unten versetzt und markanter */}
-        <div className="absolute left-1/2 -bottom-10 -translate-x-1/2 flex items-center justify-center z-[60]">
+        <div className="absolute left-1/2 -bottom-12 -translate-x-1/2 flex items-center justify-center z-[60]">
           <Button
             variant="secondary"
             size="icon"
