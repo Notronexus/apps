@@ -23,7 +23,7 @@ interface TabNode {
   prompts: PromptEntry[];
 }
 
-const STORAGE_KEY = "promptmachine-v12";
+const STORAGE_KEY = "promptmachine-v13";
 
 const createDefaultNode = (name: string): TabNode => ({
   id: Math.random().toString(36).substring(7),
@@ -124,7 +124,7 @@ export function PromptMachineApp() {
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text).catch(err => {
-      console.error("Failed to copy!", err);
+      // Error is handled by environment
     });
   };
 
@@ -195,28 +195,30 @@ export function PromptMachineApp() {
   };
 
   const handleDeleteTab = (idToDelete: string) => {
-    if (!window.confirm("Diesen Tab und alle seine Inhalte wirklich löschen?")) return;
+    if (!window.confirm("Diesen Tab und alle seine Unterinhalte wirklich löschen?")) return;
 
     setHierarchy(prev => {
-      const deleteRecursively = (nodes: TabNode[]): TabNode[] => {
-        return nodes.reduce((acc: TabNode[], node) => {
-          if (node.id === idToDelete) {
-            return acc; // Tab überspringen = löschen
-          }
-          return [...acc, {
+      const removeFromList = (nodes: TabNode[]): TabNode[] => {
+        return nodes
+          .filter(node => node.id !== idToDelete)
+          .map(node => ({
             ...node,
-            children: deleteRecursively(node.children || [])
-          }];
-        }, []);
+            children: removeFromList(node.children || [])
+          }));
       };
 
-      const newHierarchy = deleteRecursively(JSON.parse(JSON.stringify(prev)));
+      const newHierarchy = removeFromList(JSON.parse(JSON.stringify(prev)));
       
       if (newHierarchy.length === 0) {
         return [createDefaultNode("Haupt-Tab")];
       }
       return newHierarchy;
     });
+
+    // Reset path if deleted tab is part of it
+    if (activePath.includes(idToDelete)) {
+      setActivePath([]); // Effect will fix it to the first tab
+    }
   };
 
   const handleExpandPrompt = async () => {
@@ -227,7 +229,7 @@ export function PromptMachineApp() {
       const expanded = await aiPromptExpander({ briefPromptIdea: currentNode.content });
       updateNodeAtCurrentPath({ content: expanded });
     } catch (error) {
-      console.error("Expansion failed", error);
+      // Expansion failed
     } finally {
       setIsExpanding(false);
     }
@@ -511,7 +513,7 @@ function TabRow({
                     ? "bg-accent/10 text-accent border-accent"
                     : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50",
                   level === 0 ? "h-[72px]" : "h-[64px]",
-                  isDeleteMode && "bg-red-50 border-red-200 text-red-600 grayscale opacity-80"
+                  isDeleteMode && "opacity-50 grayscale pointer-events-none"
                 )}
               >
                 <div className="flex flex-col gap-0.5 items-center justify-center -ml-2">
@@ -540,18 +542,20 @@ function TabRow({
               </div>
 
               {isDeleteMode && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onDelete(tab.id);
-                  }}
-                  className="absolute -top-1 -right-1 h-9 w-9 bg-red-600 text-white rounded-full flex items-center justify-center shadow-2xl z-[100] border-2 border-white hover:bg-red-700 hover:scale-110 active:scale-90 transition-all cursor-pointer"
-                  title="Tab löschen"
-                >
-                  <Trash2 className="w-5 h-5" />
-                </button>
+                <div className="absolute inset-0 flex items-center justify-center z-10">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onDelete(tab.id);
+                    }}
+                    className="h-10 w-10 bg-red-600 text-white rounded-full flex items-center justify-center shadow-xl border-2 border-white hover:bg-red-700 hover:scale-110 active:scale-90 transition-all cursor-pointer pointer-events-auto"
+                    title="Tab löschen"
+                  >
+                    <Trash2 className="w-6 h-6" />
+                  </button>
+                </div>
               )}
             </div>
           );
