@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect } from "react";
 import { Pencil, Plus, Sparkles, Save, Trash2, Clock, Check, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,7 +22,7 @@ interface TabNode {
   prompts: PromptEntry[];
 }
 
-const STORAGE_KEY = "promptmachine-v4";
+const STORAGE_KEY = "promptmachine-v5";
 
 const createDefaultNode = (name: string): TabNode => ({
   id: Math.random().toString(36).substring(7),
@@ -157,7 +157,7 @@ export function PromptMachineApp() {
   };
 
   const handleDeleteTab = (id: string, fullPath: string[]) => {
-    if (!confirm("Diesen Tab und alle Unter-Tabs löschen?")) return;
+    if (!confirm("Diesen Tab und alle Unter-Tabs wirklich löschen?")) return;
 
     const parentPath = fullPath.slice(0, -1);
     const newHierarchy = JSON.parse(JSON.stringify(hierarchy));
@@ -176,8 +176,11 @@ export function PromptMachineApp() {
       list.splice(index, 1);
       setHierarchy(newHierarchy);
       
-      // Navigation korrigieren falls gelöschter Tab aktiv war
-      if (activePath.join(',').startsWith(fullPath.join(','))) {
+      // Falls der aktive Tab oder einer seiner Parents gelöscht wurde, Navigation anpassen
+      const currentActiveStr = activePath.join(',');
+      const deletedPathStr = fullPath.join(',');
+      
+      if (currentActiveStr.startsWith(deletedPathStr)) {
         if (parentPath.length > 0) {
           setActivePath(parentPath);
         } else if (newHierarchy.length > 0) {
@@ -242,7 +245,6 @@ export function PromptMachineApp() {
 
       {/* Navigation - Hierarchische Zeilen */}
       <nav className="flex flex-col bg-white border-b sticky top-[73px] z-40 shadow-sm">
-        {/* Wir zeigen Zeilen für alle Ebenen im activePath plus eine Zeile für die nächste Ebene */}
         {Array.from({ length: activePath.length + 1 }).map((_, index) => (
           <TabRow
             key={index}
@@ -411,16 +413,13 @@ function TabRow({
   onDelete,
   setIsRenameMode,
 }: TabRowProps) {
-  // Bestimmen, welche Tabs in dieser Zeile angezeigt werden
   let tabsToShow: TabNode[] = [];
   if (level === 0) {
     tabsToShow = hierarchy;
   } else {
-    // Wenn kein Parent auf der Ebene darüber ausgewählt ist, zeigen wir diese Zeile gar nicht an
     const parentId = activePath[level - 1];
     if (!parentId) return null;
 
-    // Den Parent im Baum finden
     const findInNodes = (nodes: TabNode[], targetId: string): TabNode | null => {
       for (const node of nodes) {
         if (node.id === targetId) return node;
@@ -435,7 +434,6 @@ function TabRow({
     tabsToShow = parent.children;
   }
 
-  // Wenn wir in einer tieferen Ebene sind und keine Tabs da sind, zeigen wir nur den Plus-Button
   if (tabsToShow.length === 0 && level > activePath.length) return null;
 
   return (
@@ -449,17 +447,22 @@ function TabRow({
           const fullPath = [...activePath.slice(0, level), tab.id];
           
           return (
-            <div key={tab.id} className="relative flex items-center">
+            <div key={tab.id} className="relative flex items-center shrink-0">
               <div
                 onClick={() => setActivePath(fullPath)}
                 className={cn(
-                  "cursor-pointer flex items-center px-6 transition-all duration-200 border-b-2 font-medium text-sm",
+                  "cursor-pointer flex items-center gap-2 px-6 transition-all duration-200 border-b-2 font-medium text-sm",
                   isActive
                     ? "bg-accent/10 text-accent border-accent"
                     : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50",
                   level === 0 ? "h-[56px]" : "h-[48px]"
                 )}
               >
+                {/* Prompt-Anzahl Badge */}
+                <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-slate-200 text-slate-500 group-hover:bg-slate-300">
+                  {tab.prompts?.length || 0}
+                </span>
+
                 {isRenameMode && isActive ? (
                   <div className="flex items-center gap-1">
                     <input
@@ -483,9 +486,10 @@ function TabRow({
                     e.stopPropagation();
                     onDelete(tab.id, fullPath);
                   }}
-                  className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-all z-10 shadow-lg scale-75"
+                  className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-1.5 hover:bg-red-600 transition-all z-20 shadow-lg"
+                  style={{ transform: 'scale(0.8)' }}
                 >
-                  <Trash2 className="w-3 h-3" />
+                  <Trash2 className="w-4 h-4" />
                 </button>
               )}
             </div>
