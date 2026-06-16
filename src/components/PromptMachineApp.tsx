@@ -236,7 +236,6 @@ export function PromptMachineApp() {
     const currentNode = findNodeByPath(activePath);
     if (!currentNode || !currentNode.content.trim()) return;
 
-    // Beende Sprachaufnahme beim Speichern
     if (isListening) {
       toggleListening();
     }
@@ -310,7 +309,13 @@ export function PromptMachineApp() {
 
     const before = currentContent.substring(0, start);
     const after = currentContent.substring(end);
-    const insertion = ".\n";
+    
+    // Check if the text before caret already ends with a dot or a newline
+    let insertion = ".\n";
+    if (before.endsWith("\n") || before.endsWith(".")) {
+      insertion = "\n";
+    }
+    
     const newContent = before + insertion + after;
 
     updateNodeAtCurrentPath({ content: newContent });
