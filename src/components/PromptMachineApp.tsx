@@ -1,13 +1,22 @@
 
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
-import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Check, Undo2 } from "lucide-react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, RefreshCw, Palette, Trash2, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { aiPromptExpander } from "@/ai/flows/ai-prompt-expander";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 
 interface PromptEntry {
   id: string;
@@ -23,7 +32,16 @@ interface TabNode {
   prompts: PromptEntry[];
 }
 
-const STORAGE_KEY = "promptmachine-v16";
+const STORAGE_KEY = "promptmachine-v18";
+const THEME_KEY = "promptmachine-theme";
+
+const THEMES = [
+  { name: "Standard Blau", hsl: "219 64% 52%" },
+  { name: "Königlich Violett", hsl: "262 83% 58%" },
+  { name: "Smaragd Grün", hsl: "142 71% 45%" },
+  { name: "Rubin Rot", hsl: "346 84% 61%" },
+  { name: "Sonnen Orange", hsl: "24 95% 53%" },
+];
 
 const createDefaultNode = (name: string): TabNode => ({
   id: Math.random().toString(36).substring(7),
@@ -41,6 +59,8 @@ export function PromptMachineApp() {
   const [isExpanding, setIsExpanding] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [isNavCollapsed, setIsNavCollapsed] = useState(false);
+  const [currentTheme, setCurrentTheme] = useState(THEMES[0].hsl);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Helper to save history before state changes
   const saveToHistory = useCallback(() => {
@@ -58,6 +78,14 @@ export function PromptMachineApp() {
   // Initial Load
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
+    const savedTheme = localStorage.getItem(THEME_KEY);
+    
+    if (savedTheme) {
+      setCurrentTheme(savedTheme);
+      document.documentElement.style.setProperty('--primary', savedTheme);
+      document.documentElement.style.setProperty('--ring', savedTheme);
+    }
+
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -84,6 +112,53 @@ export function PromptMachineApp() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(hierarchy));
     }
   }, [hierarchy, isLoaded]);
+
+  // Theme Sync
+  const handleThemeChange = (hsl: string) => {
+    setCurrentTheme(hsl);
+    localStorage.setItem(THEME_KEY, hsl);
+    document.documentElement.style.setProperty('--primary', hsl);
+    document.documentElement.style.setProperty('--ring', hsl);
+  };
+
+  // Backup Functions
+  const handleExport = () => {
+    const data = JSON.stringify(hierarchy, null, 2);
+    const blob = new Blob([data], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `promptmachine-backup-${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const json = JSON.parse(event.target?.result as string);
+        saveToHistory();
+        setHierarchy(json);
+        if (json.length > 0) setActivePath([json[0].id]);
+      } catch (error) {
+        alert("Fehler beim Importieren der Datei.");
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const handleReset = () => {
+    if (confirm("Möchtest du wirklich alle Daten löschen? Dies kann nicht rückgängig gemacht werden.")) {
+      saveToHistory();
+      const initial = [createDefaultNode("Haupt-Tab")];
+      setHierarchy(initial);
+      setActivePath([initial[0].id]);
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  };
 
   // Path Validator
   useEffect(() => {
@@ -188,7 +263,6 @@ export function PromptMachineApp() {
   };
 
   const handleRenameTab = (id: string, newName: string) => {
-    // We don't save every keystroke to history, but we can save once when mode starts or when change is committed
     setHierarchy(prev => {
       const updateRecursively = (nodes: TabNode[]): TabNode[] => {
         return nodes.map(node => {
@@ -208,7 +282,7 @@ export function PromptMachineApp() {
       const expanded = await aiPromptExpander({ briefPromptIdea: currentNode.content });
       updateNodeAtCurrentPath({ content: expanded });
     } catch (error) {
-      // Failed to expand
+      // Failed
     } finally {
       setIsExpanding(false);
     }
@@ -220,7 +294,7 @@ export function PromptMachineApp() {
     <div className="flex flex-col min-h-screen bg-slate-50 text-foreground">
       <header className="flex items-center justify-between px-6 py-4 bg-white border-b shadow-sm sticky top-0 z-50">
         <div className="flex items-center gap-2">
-          <div className="bg-primary p-2 rounded-lg">
+          <div className="bg-primary p-2 rounded-lg transition-colors">
             <Sparkles className="w-6 h-6 text-white" />
           </div>
           <h1 className="text-2xl font-headline font-bold text-slate-800 tracking-tight">
@@ -238,6 +312,68 @@ export function PromptMachineApp() {
           >
             <Undo2 className="w-5 h-5" />
           </Button>
+
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="outline" size="icon" title="Einstellungen">
+                <Settings className="w-5 h-5 text-slate-500" />
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle>App Einstellungen</DialogTitle>
+                <DialogDescription>
+                  Verwalte deine Daten und das Aussehen der App.
+                </DialogDescription>
+              </DialogHeader>
+              
+              <div className="grid gap-6 py-4">
+                <div className="space-y-4">
+                  <Label className="flex items-center gap-2"><Palette className="w-4 h-4" /> Farbschema</Label>
+                  <div className="grid grid-cols-5 gap-2">
+                    {THEMES.map((theme) => (
+                      <button
+                        key={theme.name}
+                        onClick={() => handleThemeChange(theme.hsl)}
+                        className={cn(
+                          "w-full aspect-square rounded-full border-2 transition-all",
+                          currentTheme === theme.hsl ? "border-slate-900 scale-110" : "border-transparent opacity-70 hover:opacity-100"
+                        )}
+                        style={{ backgroundColor: `hsl(${theme.hsl})` }}
+                        title={theme.name}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <Label className="flex items-center gap-2"><Download className="w-4 h-4" /> Datensicherung</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button variant="outline" onClick={handleExport} className="w-full">
+                      <Download className="w-4 h-4 mr-2" /> Backup laden
+                    </Button>
+                    <Button variant="outline" onClick={() => fileInputRef.current?.click()} className="w-full">
+                      <Upload className="w-4 h-4 mr-2" /> Importieren
+                    </Button>
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      className="hidden"
+                      accept=".json"
+                      onChange={handleImport}
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t">
+                  <Button variant="destructive" onClick={handleReset} className="w-full">
+                    <RefreshCw className="w-4 h-4 mr-2" /> Alles Zurücksetzen
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
+
           <Button
             variant={isRenameMode ? "default" : "outline"}
             size="icon"
@@ -271,7 +407,7 @@ export function PromptMachineApp() {
           ))}
         </div>
         
-        <div className="absolute left-1/2 -bottom-24 -translate-x-1/2 flex items-center justify-center z-[60]">
+        <div className="absolute left-1/2 -bottom-28 -translate-x-1/2 flex items-center justify-center z-[60]">
           <Button
             variant="secondary"
             size="icon"
@@ -530,4 +666,3 @@ function TabRow({
     </div>
   );
 }
-
