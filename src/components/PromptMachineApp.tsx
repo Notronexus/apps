@@ -63,6 +63,7 @@ export function PromptMachineApp() {
   const [currentTheme, setCurrentTheme] = useState(THEMES[0].hsl);
   const [isListening, setIsListening] = useState(false);
   const [lastBackupDate, setLastBackupDate] = useState<string | null>(null);
+  const [isKeyboardActive, setIsKeyboardActive] = useState(false);
   
   const recognitionRef = useRef<any>(null);
   const isListeningRef = useRef(false);
@@ -83,22 +84,31 @@ export function PromptMachineApp() {
 
   // Synchronize caret position and scroll view after text updates
   useLayoutEffect(() => {
-    if (pendingSelectionRef.current && textareaRef.current) {
-      const { start, end } = pendingSelectionRef.current;
-      textareaRef.current.focus();
-      textareaRef.current.setSelectionRange(start, end);
+    if (textareaRef.current) {
+      // Ensure the caret is always visible without forcing keyboard unless active
+      textareaRef.current.focus({ preventScroll: true });
       
-      // Browser typically scrolls caret into view automatically when focusing/selecting
-      // But we can add extra assurance for long texts
-      const textarea = textareaRef.current;
-      const isAtBottom = textarea.scrollHeight - textarea.scrollTop <= textarea.clientHeight + 100;
-      if (isAtBottom) {
-        textarea.scrollTop = textarea.scrollHeight;
+      if (pendingSelectionRef.current) {
+        const { start, end } = pendingSelectionRef.current;
+        textareaRef.current.setSelectionRange(start, end);
+        
+        const textarea = textareaRef.current;
+        const isAtBottom = textarea.scrollHeight - textarea.scrollTop <= textarea.clientHeight + 100;
+        if (isAtBottom) {
+          textarea.scrollTop = textarea.scrollHeight;
+        }
+        
+        pendingSelectionRef.current = null;
       }
-      
-      pendingSelectionRef.current = null;
     }
   }, [hierarchy]);
+
+  // Initial focus and on path change to show caret
+  useEffect(() => {
+    if (isLoaded && textareaRef.current) {
+      textareaRef.current.focus({ preventScroll: true });
+    }
+  }, [activePath, isLoaded]);
 
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -153,6 +163,7 @@ export function PromptMachineApp() {
   useEffect(() => {
     if (isLoaded && activePath.length > 0) {
       localStorage.setItem(ACTIVE_PATH_KEY, JSON.stringify(activePath));
+      setIsKeyboardActive(false); // Reset keyboard state on tab change
     }
   }, [activePath, isLoaded]);
 
@@ -273,7 +284,6 @@ export function PromptMachineApp() {
         isListeningRef.current = true;
         recognitionRef.current.start();
         setIsListening(true);
-        if (textareaRef.current) textareaRef.current.focus();
       } catch (e) {
         isListeningRef.current = false;
         setIsListening(false);
@@ -349,7 +359,6 @@ export function PromptMachineApp() {
 
   const handleClearEditor = () => {
     updateNodeAtCurrentPath({ content: "" });
-    if (textareaRef.current) textareaRef.current.focus();
   };
 
   const handleEnterWithDot = () => {
@@ -713,6 +722,7 @@ export function PromptMachineApp() {
                     variant="secondary"
                     size="icon"
                     className="h-10 w-10 rounded-full shadow-md bg-white/90 backdrop-blur-sm border border-slate-200 text-destructive hover:bg-destructive/10"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => { e.stopPropagation(); handleClearEditor(); }}
                     title="Editor leeren"
                   >
@@ -726,6 +736,7 @@ export function PromptMachineApp() {
                       "h-10 w-10 rounded-full shadow-md bg-white/90 backdrop-blur-sm border border-slate-200 transition-all",
                       isListening ? "text-red-500 animate-pulse border-red-200" : "text-slate-500 hover:text-primary"
                     )}
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => { e.stopPropagation(); toggleListening(); }}
                     title={isListening ? "Sprachaufnahme stoppen" : "Sprachaufnahme starten"}
                   >
@@ -736,6 +747,7 @@ export function PromptMachineApp() {
                     variant="secondary"
                     size="icon"
                     className="h-10 w-10 rounded-full shadow-md bg-white/90 backdrop-blur-sm border border-slate-200 text-slate-500 hover:text-primary transition-all"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => { e.stopPropagation(); handleEnterWithDot(); }}
                     title="Punkt & Neue Zeile"
                   >
@@ -748,6 +760,7 @@ export function PromptMachineApp() {
                     variant="secondary"
                     size="icon"
                     className="h-12 w-12 rounded-full shadow-lg bg-white border-2 border-slate-100 hover:bg-slate-50 hover:scale-110 transition-all"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => { e.stopPropagation(); handlePasteFromClipboard(); }}
                     title="An Cursorposition einfügen"
                   >
@@ -758,6 +771,7 @@ export function PromptMachineApp() {
                     variant="default"
                     size="icon"
                     className="h-12 w-12 rounded-full shadow-lg bg-primary hover:scale-110 transition-all flex items-center justify-center relative"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => { e.stopPropagation(); handleSavePrompt(); }}
                     disabled={!currentNode.content.trim()}
                     title="Speichern & Kopieren"
@@ -772,13 +786,14 @@ export function PromptMachineApp() {
                   className="flex-1 w-full p-8 pr-20 text-xl font-body resize-none border-none focus-visible:ring-0 bg-transparent placeholder:text-slate-300 leading-relaxed overflow-y-auto"
                   placeholder={`In "${currentNode.name}" schreiben...`}
                   value={currentNode.content}
+                  inputMode={isKeyboardActive ? "text" : "none"}
+                  onClick={() => setIsKeyboardActive(true)}
                   onChange={(e) => {
                     const target = e.target as HTMLTextAreaElement;
                     updateNodeAtCurrentPath({ content: target.value });
                   }}
                   onInput={(e) => {
                     const target = e.target as HTMLTextAreaElement;
-                    // Standard visual scroll behavior
                     const isAtBottom = target.scrollHeight - target.scrollTop <= target.clientHeight + 100;
                     if (isAtBottom) {
                       target.scrollTop = target.scrollHeight;
@@ -805,6 +820,7 @@ export function PromptMachineApp() {
                     <div className="flex gap-3 flex-shrink-0 ml-auto">
                       <Button
                         variant="outline"
+                        onMouseDown={(e) => e.preventDefault()}
                         onClick={handleExpandPrompt}
                         disabled={isExpanding || !currentNode.content}
                         className="flex items-center gap-2 border-accent text-accent hover:bg-accent/5 rounded-full px-6"
