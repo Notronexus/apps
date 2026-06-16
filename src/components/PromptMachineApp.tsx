@@ -66,12 +66,10 @@ export function PromptMachineApp() {
   const isListeningRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Helper to save history before state changes
   const saveToHistory = useCallback(() => {
     setPastStates(prev => [...prev.slice(-19), JSON.parse(JSON.stringify(hierarchy))]);
   }, [hierarchy]);
 
-  // Undo Function
   const handleUndo = () => {
     if (pastStates.length === 0) return;
     const previous = pastStates[pastStates.length - 1];
@@ -79,7 +77,6 @@ export function PromptMachineApp() {
     setHierarchy(previous);
   };
 
-  // Initial Load
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     const savedTheme = localStorage.getItem(THEME_KEY);
@@ -110,14 +107,12 @@ export function PromptMachineApp() {
     setIsLoaded(true);
   }, []);
 
-  // Sync to LocalStorage
   useEffect(() => {
     if (isLoaded) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(hierarchy));
     }
   }, [hierarchy, isLoaded]);
 
-  // Theme Sync
   const handleThemeChange = (hsl: string) => {
     setCurrentTheme(hsl);
     localStorage.setItem(THEME_KEY, hsl);
@@ -125,7 +120,6 @@ export function PromptMachineApp() {
     document.documentElement.style.setProperty('--ring', hsl);
   };
 
-  // Backup Functions
   const handleExport = () => {
     const data = JSON.stringify(hierarchy, null, 2);
     const blob = new Blob([data], { type: "application/json" });
@@ -154,7 +148,6 @@ export function PromptMachineApp() {
     reader.readAsText(file);
   };
 
-  // Path Validator
   useEffect(() => {
     if (!isLoaded || hierarchy.length === 0) return;
 
@@ -251,16 +244,13 @@ export function PromptMachineApp() {
           updateNodeAtCurrentPath({ content: node.content + text });
         }
       }
-    } catch (err) {
-      // Permission denied
-    }
+    } catch (err) {}
   };
 
   const handleClearEditor = () => {
     updateNodeAtCurrentPath({ content: "" });
   };
 
-  // Speech Recognition Setup
   useEffect(() => {
     if (typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
       const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -301,16 +291,12 @@ export function PromptMachineApp() {
         if (isListeningRef.current) {
           try {
             recognitionRef.current.start();
-          } catch (e) {
-            console.error("Recognition restart failed", e);
-          }
+          } catch (e) {}
         }
       };
 
       recognitionRef.current.onerror = (event: any) => {
-        if (event.error === 'network') {
-          console.error("Speech recognition network error");
-        }
+        if (event.error === 'network') {}
       };
     }
 
@@ -337,7 +323,6 @@ export function PromptMachineApp() {
         recognitionRef.current.start();
         setIsListening(true);
       } catch (e) {
-        console.error("Could not start recognition", e);
         isListeningRef.current = false;
         setIsListening(false);
       }
@@ -406,7 +391,6 @@ export function PromptMachineApp() {
       const expanded = await aiPromptExpander({ briefPromptIdea: currentNode.content });
       updateNodeAtCurrentPath({ content: expanded });
     } catch (error) {
-      // Error
     } finally {
       setIsExpanding(false);
     }
@@ -526,7 +510,7 @@ export function PromptMachineApp() {
           ))}
         </div>
         
-        <div className="absolute left-1/2 -bottom-28 -translate-x-1/2 flex items-center justify-center z-[60]">
+        <div className="absolute left-1/2 -bottom-10 -translate-x-1/2 flex items-center justify-center z-[60]">
           <Button
             variant="secondary"
             size="icon"
@@ -543,7 +527,7 @@ export function PromptMachineApp() {
         </div>
       </nav>
 
-      <main className="flex-1 p-6 max-w-6xl mx-auto w-full pt-20">
+      <main className="flex-1 p-6 max-w-6xl mx-auto w-full pt-12">
         {currentNode ? (
           <div className="flex flex-col gap-10">
             <div className="flex flex-col gap-4">
@@ -852,3 +836,4 @@ function TabRow({
     </div>
   );
 }
+
