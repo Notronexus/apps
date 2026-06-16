@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, RefreshCw, Palette, Trash2, Check, ClipboardPaste } from "lucide-react";
+import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, RefreshCw, Palette, Trash2, Check, ClipboardPaste, Mic, MicOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { aiPromptExpander } from "@/ai/flows/ai-prompt-expander";
@@ -59,6 +59,8 @@ export function PromptMachineApp() {
   const [isLoaded, setIsLoaded] = useState(false);
   const [isNavCollapsed, setIsNavCollapsed] = useState(false);
   const [currentTheme, setCurrentTheme] = useState(THEMES[0].hsl);
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Helper to save history before state changes
@@ -244,6 +246,58 @@ export function PromptMachineApp() {
 
   const handleClearEditor = () => {
     updateNodeAtCurrentPath({ content: "" });
+  };
+
+  // Speech Recognition Setup
+  useEffect(() => {
+    if (typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.continuous = true;
+      recognitionRef.current.interimResults = true;
+      recognitionRef.current.lang = 'de-DE';
+
+      recognitionRef.current.onresult = (event: any) => {
+        let finalTranscript = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalTranscript += event.results[i][0].transcript;
+          }
+        }
+        if (finalTranscript) {
+          const node = findNodeByPath(activePath);
+          const currentContent = node?.content || "";
+          updateNodeAtCurrentPath({ content: currentContent + (currentContent ? " " : "") + finalTranscript });
+        }
+      };
+
+      recognitionRef.current.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onerror = (event: any) => {
+        console.error("Speech recognition error", event.error);
+        setIsListening(false);
+      };
+    }
+  }, [activePath, updateNodeAtCurrentPath]);
+
+  const toggleListening = () => {
+    if (!recognitionRef.current) {
+      alert("Spracherkennung wird von diesem Browser nicht unterstützt.");
+      return;
+    }
+
+    if (isListening) {
+      recognitionRef.current.stop();
+    } else {
+      try {
+        recognitionRef.current.start();
+        setIsListening(true);
+      } catch (e) {
+        console.error("Could not start recognition", e);
+      }
+    }
   };
 
   const handleAddTabAtLevel = (levelIndex: number) => {
@@ -437,8 +491,8 @@ export function PromptMachineApp() {
               </div>
               
               <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden min-h-[500px] flex flex-col relative group/editor">
-                {/* Floating Editor Actions */}
-                <div className="absolute top-4 right-4 z-10 opacity-70 group-hover/editor:opacity-100 transition-opacity">
+                {/* Floating Editor Actions - Top Right */}
+                <div className="absolute top-4 right-4 z-10 flex flex-col gap-2 opacity-70 group-hover/editor:opacity-100 transition-opacity">
                   <Button
                     variant="secondary"
                     size="icon"
@@ -447,6 +501,19 @@ export function PromptMachineApp() {
                     title="Editor leeren"
                   >
                     <Trash2 className="w-5 h-5" />
+                  </Button>
+
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className={cn(
+                      "h-10 w-10 rounded-full shadow-md bg-white/90 backdrop-blur-sm border border-slate-200 transition-all",
+                      isListening ? "text-red-500 animate-pulse border-red-200" : "text-slate-500 hover:text-primary"
+                    )}
+                    onClick={toggleListening}
+                    title={isListening ? "Sprachaufnahme stoppen" : "Sprachaufnahme starten"}
+                  >
+                    {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
                   </Button>
                 </div>
 
