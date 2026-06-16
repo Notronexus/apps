@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -434,6 +435,28 @@ export function PromptMachineApp() {
     });
   };
 
+  const handleAddChild = (parentId: string, pathUntilParent: string[]) => {
+    saveToHistory();
+    setHierarchy(prev => {
+      const newHierarchy = JSON.parse(JSON.stringify(prev));
+      let list = newHierarchy;
+      let parent: TabNode | null = null;
+
+      for (const id of pathUntilParent) {
+        parent = list.find((node: TabNode) => node.id === id);
+        if (!parent) return prev;
+        list = parent.children;
+      }
+
+      if (parent) {
+        const newNode = createDefaultNode(`Tab ${parent.children.length + 1}`);
+        parent.children.push(newNode);
+        setTimeout(() => setActivePath([...pathUntilParent, newNode.id]), 0);
+      }
+      return newHierarchy;
+    });
+  };
+
   const handleRenameTab = (id: string, newName: string) => {
     setHierarchy(prev => {
       const updateRecursively = (nodes: TabNode[]): TabNode[] => {
@@ -583,6 +606,7 @@ export function PromptMachineApp() {
               activePath={activePath}
               setActivePath={setActivePath}
               onAdd={() => handleAddTabAtLevel(index)}
+              onAddChild={handleAddChild}
               isRenameMode={isRenameMode}
               onRename={handleRenameTab}
               onDelete={handleDeleteTab}
@@ -799,6 +823,7 @@ interface TabRowProps {
   activePath: string[];
   setActivePath: React.Dispatch<React.SetStateAction<string[]>>;
   onAdd: () => void;
+  onAddChild: (parentId: string, pathUntilParent: string[]) => void;
   isRenameMode: boolean;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
@@ -812,6 +837,7 @@ function TabRow({
   activePath,
   setActivePath,
   onAdd,
+  onAddChild,
   isRenameMode,
   onRename,
   onDelete,
@@ -839,7 +865,7 @@ function TabRow({
     tabsToShow = parent.children;
   }
 
-  if (tabsToShow.length === 0 && level > activePath.length) return null;
+  if (tabsToShow.length === 0 && level > 0) return null;
 
   return (
     <div className={cn(
@@ -854,7 +880,7 @@ function TabRow({
           const promptCount = tab.prompts?.length || 0;
           
           return (
-            <div key={tab.id} className="relative flex items-center shrink-0">
+            <div key={tab.id} className="relative flex items-center shrink-0 group/tab">
               <div
                 onClick={() => setActivePath(fullPath)}
                 className={cn(
@@ -862,7 +888,8 @@ function TabRow({
                   isActive
                     ? "bg-accent/10 text-accent border-accent"
                     : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50",
-                  level === 0 ? "h-[72px]" : "h-[64px]"
+                  level === 0 ? "h-[72px]" : "h-[64px]",
+                  !isRenameMode && "pr-12"
                 )}
               >
                 <div className="flex flex-col gap-1 items-center justify-center -ml-2 mr-1">
@@ -915,6 +942,21 @@ function TabRow({
                   <span className="max-w-[150px] truncate">{tab.name}</span>
                 )}
               </div>
+              
+              {!isRenameMode && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover/tab:opacity-100 transition-opacity text-slate-400 hover:text-primary hover:bg-primary/5"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onAddChild(tab.id, fullPath);
+                  }}
+                  title="Unter-Tab hinzufügen (Balken öffnen)"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </Button>
+              )}
             </div>
           );
         })}
