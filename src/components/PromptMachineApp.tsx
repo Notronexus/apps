@@ -265,22 +265,49 @@ export function PromptMachineApp() {
           }
         }
         if (finalTranscript) {
-          const node = findNodeByPath(activePath);
-          const currentContent = node?.content || "";
-          updateNodeAtCurrentPath({ content: currentContent + (currentContent ? " " : "") + finalTranscript });
+          // Access existing content directly from the state to ensure we append correctly
+          setHierarchy(prev => {
+            const newHierarchy = JSON.parse(JSON.stringify(prev));
+            let list = newHierarchy;
+            let current: TabNode | null = null;
+
+            for (const id of activePath) {
+              current = list.find((node: TabNode) => node.id === id);
+              if (!current) return prev;
+              if (id === activePath[activePath.length - 1]) {
+                const existingContent = current.content || "";
+                current.content = existingContent + (existingContent ? " " : "") + finalTranscript;
+              }
+              list = current.children;
+            }
+            return newHierarchy;
+          });
         }
       };
 
       recognitionRef.current.onend = () => {
-        setIsListening(false);
+        // If isListening is still true, it means it stopped due to silence or network, so we restart it
+        // unless we explicitly stopped it in toggleListening
+        if (recognitionRef.current.isManuallyStopped) {
+          setIsListening(false);
+          recognitionRef.current.isManuallyStopped = false;
+        } else if (isListening) {
+          try {
+            recognitionRef.current.start();
+          } catch (e) {
+            setIsListening(false);
+          }
+        }
       };
 
       recognitionRef.current.onerror = (event: any) => {
         console.error("Speech recognition error", event.error);
-        setIsListening(false);
+        if (event.error !== 'no-speech') {
+          setIsListening(false);
+        }
       };
     }
-  }, [activePath, updateNodeAtCurrentPath]);
+  }, [activePath]);
 
   const toggleListening = () => {
     if (!recognitionRef.current) {
@@ -289,9 +316,12 @@ export function PromptMachineApp() {
     }
 
     if (isListening) {
+      recognitionRef.current.isManuallyStopped = true;
       recognitionRef.current.stop();
+      setIsListening(false);
     } else {
       try {
+        recognitionRef.current.isManuallyStopped = false;
         recognitionRef.current.start();
         setIsListening(true);
       } catch (e) {
