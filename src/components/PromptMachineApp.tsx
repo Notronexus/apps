@@ -210,9 +210,36 @@ export function PromptMachineApp() {
     navigator.clipboard.writeText(text).catch(() => {});
   };
 
+  const toggleListening = () => {
+    if (!recognitionRef.current) {
+      alert("Spracherkennung wird von diesem Browser nicht unterstützt.");
+      return;
+    }
+
+    if (isListening) {
+      isListeningRef.current = false;
+      recognitionRef.current.stop();
+      setIsListening(false);
+    } else {
+      try {
+        isListeningRef.current = true;
+        recognitionRef.current.start();
+        setIsListening(true);
+      } catch (e) {
+        isListeningRef.current = false;
+        setIsListening(false);
+      }
+    }
+  };
+
   const handleSavePrompt = () => {
     const currentNode = findNodeByPath(activePath);
     if (!currentNode || !currentNode.content.trim()) return;
+
+    // Beende Sprachaufnahme beim Speichern
+    if (isListening) {
+      toggleListening();
+    }
 
     saveToHistory();
     const textToSave = currentNode.content;
@@ -259,17 +286,9 @@ export function PromptMachineApp() {
             const after = currentContent.substring(end);
             const newContent = before + text + after;
             updateNodeAtCurrentPath({ content: newContent });
-            
-            const newCursorPos = start + text.length;
-            setTimeout(() => {
-              if (textareaRef.current) {
-                textareaRef.current.focus();
-                textareaRef.current.setSelectionRange(newCursorPos, newCursorPos);
-                textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
-              }
-            }, 0);
+            scrollToCursor();
           } else {
-            updateNodeAtCurrentPath({ content: node.content + text });
+            updateNodeAtCurrentPath({ content: (node.content || "") + text });
           }
         }
       }
@@ -295,15 +314,7 @@ export function PromptMachineApp() {
     const newContent = before + insertion + after;
 
     updateNodeAtCurrentPath({ content: newContent });
-
-    setTimeout(() => {
-      if (textareaRef.current) {
-        textareaRef.current.focus();
-        const newPos = start + insertion.length;
-        textareaRef.current.setSelectionRange(newPos, newPos);
-        textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
-      }
-    }, 0);
+    scrollToCursor();
   };
 
   useEffect(() => {
@@ -348,15 +359,6 @@ export function PromptMachineApp() {
                   
                   const insertion = (needsLeadingSpace ? " " : "") + transcriptToInsert + (needsTrailingSpace ? " " : "");
                   current.content = before + insertion + after;
-                  
-                  const newCursorPos = start + insertion.length;
-                  setTimeout(() => {
-                    if (textareaRef.current) {
-                      textareaRef.current.focus();
-                      textareaRef.current.setSelectionRange(newCursorPos, newCursorPos);
-                      textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
-                    }
-                  }, 0);
                 } else {
                   current.content = existingContent + (existingContent ? " " : "") + transcriptToInsert;
                 }
@@ -365,6 +367,7 @@ export function PromptMachineApp() {
             }
             return newHierarchy;
           });
+          scrollToCursor();
         }
       };
 
@@ -386,29 +389,7 @@ export function PromptMachineApp() {
         recognitionRef.current.stop();
       }
     };
-  }, [activePath]);
-
-  const toggleListening = () => {
-    if (!recognitionRef.current) {
-      alert("Spracherkennung wird von diesem Browser nicht unterstützt.");
-      return;
-    }
-
-    if (isListening) {
-      isListeningRef.current = false;
-      recognitionRef.current.stop();
-      setIsListening(false);
-    } else {
-      try {
-        isListeningRef.current = true;
-        recognitionRef.current.start();
-        setIsListening(true);
-      } catch (e) {
-        isListeningRef.current = false;
-        setIsListening(false);
-      }
-    }
-  };
+  }, [activePath, scrollToCursor]);
 
   const handleAddTabAtLevel = (levelIndex: number) => {
     saveToHistory();
@@ -618,7 +599,7 @@ export function PromptMachineApp() {
                     variant="secondary"
                     size="icon"
                     className="h-10 w-10 rounded-full shadow-md bg-white/90 backdrop-blur-sm border border-slate-200 text-destructive hover:bg-destructive/10"
-                    onClick={handleClearEditor}
+                    onClick={(e) => { e.stopPropagation(); handleClearEditor(); }}
                     title="Editor leeren"
                   >
                     <Trash2 className="w-5 h-5" />
@@ -631,7 +612,7 @@ export function PromptMachineApp() {
                       "h-10 w-10 rounded-full shadow-md bg-white/90 backdrop-blur-sm border border-slate-200 transition-all",
                       isListening ? "text-red-500 animate-pulse border-red-200" : "text-slate-500 hover:text-primary"
                     )}
-                    onClick={toggleListening}
+                    onClick={(e) => { e.stopPropagation(); toggleListening(); }}
                     title={isListening ? "Sprachaufnahme stoppen" : "Sprachaufnahme starten"}
                   >
                     {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
@@ -641,7 +622,7 @@ export function PromptMachineApp() {
                     variant="secondary"
                     size="icon"
                     className="h-10 w-10 rounded-full shadow-md bg-white/90 backdrop-blur-sm border border-slate-200 text-slate-500 hover:text-primary transition-all"
-                    onClick={handleEnterWithDot}
+                    onClick={(e) => { e.stopPropagation(); handleEnterWithDot(); }}
                     title="Punkt & Neue Zeile"
                   >
                     <CornerDownLeft className="w-5 h-5" />
@@ -653,7 +634,7 @@ export function PromptMachineApp() {
                     variant="secondary"
                     size="icon"
                     className="h-12 w-12 rounded-full shadow-lg bg-white border-2 border-slate-100 hover:bg-slate-50 hover:scale-110 transition-all"
-                    onClick={handlePasteFromClipboard}
+                    onClick={(e) => { e.stopPropagation(); handlePasteFromClipboard(); }}
                     title="An Cursorposition einfügen"
                   >
                     <ClipboardPaste className="w-6 h-6 text-slate-600" />
@@ -663,7 +644,7 @@ export function PromptMachineApp() {
                     variant="default"
                     size="icon"
                     className="h-12 w-12 rounded-full shadow-lg bg-primary hover:scale-110 transition-all flex items-center justify-center relative"
-                    onClick={handleSavePrompt}
+                    onClick={(e) => { e.stopPropagation(); handleSavePrompt(); }}
                     disabled={!currentNode.content.trim()}
                     title="Speichern & Kopieren"
                   >
