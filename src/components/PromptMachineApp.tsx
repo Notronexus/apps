@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef, useLayoutEffect } from "react";
 import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, Trash2, Check, ClipboardPaste, Mic, MicOff, Palette, CornerDownLeft, File, Folder } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -68,6 +68,7 @@ export function PromptMachineApp() {
   const isListeningRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const pendingSelectionRef = useRef<{ start: number; end: number } | null>(null);
 
   const saveToHistory = useCallback(() => {
     setPastStates(prev => [...prev.slice(-19), JSON.parse(JSON.stringify(hierarchy))]);
@@ -79,6 +80,25 @@ export function PromptMachineApp() {
     setPastStates(prev => prev.slice(0, -1));
     setHierarchy(previous);
   };
+
+  // Synchronize caret position and scroll view after text updates
+  useLayoutEffect(() => {
+    if (pendingSelectionRef.current && textareaRef.current) {
+      const { start, end } = pendingSelectionRef.current;
+      textareaRef.current.focus();
+      textareaRef.current.setSelectionRange(start, end);
+      
+      // Browser typically scrolls caret into view automatically when focusing/selecting
+      // But we can add extra assurance for long texts
+      const textarea = textareaRef.current;
+      const isAtBottom = textarea.scrollHeight - textarea.scrollTop <= textarea.clientHeight + 100;
+      if (isAtBottom) {
+        textarea.scrollTop = textarea.scrollHeight;
+      }
+      
+      pendingSelectionRef.current = null;
+    }
+  }, [hierarchy]);
 
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -190,7 +210,6 @@ export function PromptMachineApp() {
   const handleTabClick = (path: string[]) => {
     const node = findNodeByPath(path);
     if (node && node.children && node.children.length > 0) {
-      // Wenn Kinder vorhanden sind, automatisch das erste Kind auswählen, um den nächsten Balken anzuzeigen
       setActivePath([...path, node.children[0].id]);
     } else {
       setActivePath(path);
@@ -235,15 +254,6 @@ export function PromptMachineApp() {
     });
   }, [activePath]);
 
-  const scrollToCursor = useCallback(() => {
-    setTimeout(() => {
-      const textarea = textareaRef.current;
-      if (textarea) {
-        textarea.scrollTop = textarea.scrollHeight;
-      }
-    }, 10);
-  }, []);
-
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text).catch(() => {});
   };
@@ -263,6 +273,7 @@ export function PromptMachineApp() {
         isListeningRef.current = true;
         recognitionRef.current.start();
         setIsListening(true);
+        if (textareaRef.current) textareaRef.current.focus();
       } catch (e) {
         isListeningRef.current = false;
         setIsListening(false);
@@ -296,6 +307,7 @@ export function PromptMachineApp() {
 
   const handleLoadPrompt = (text: string) => {
     updateNodeAtCurrentPath({ content: text });
+    pendingSelectionRef.current = { start: text.length, end: text.length };
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -322,10 +334,13 @@ export function PromptMachineApp() {
             const before = currentContent.substring(0, start);
             const after = currentContent.substring(end);
             const newContent = before + text + after;
+            
+            pendingSelectionRef.current = { start: start + text.length, end: start + text.length };
             updateNodeAtCurrentPath({ content: newContent });
-            scrollToCursor();
           } else {
-            updateNodeAtCurrentPath({ content: (node.content || "") + text });
+            const newContent = (node.content || "") + text;
+            pendingSelectionRef.current = { start: newContent.length, end: newContent.length };
+            updateNodeAtCurrentPath({ content: newContent });
           }
         }
       }
@@ -334,6 +349,7 @@ export function PromptMachineApp() {
 
   const handleClearEditor = () => {
     updateNodeAtCurrentPath({ content: "" });
+    if (textareaRef.current) textareaRef.current.focus();
   };
 
   const handleEnterWithDot = () => {
@@ -354,9 +370,9 @@ export function PromptMachineApp() {
     }
     
     const newContent = before + insertion + after;
+    pendingSelectionRef.current = { start: start + insertion.length, end: start + insertion.length };
 
     updateNodeAtCurrentPath({ content: newContent });
-    scrollToCursor();
   };
 
   useEffect(() => {
@@ -401,15 +417,16 @@ export function PromptMachineApp() {
                   
                   const insertion = (needsLeadingSpace ? " " : "") + transcriptToInsert + (needsTrailingSpace ? " " : "");
                   current.content = before + insertion + after;
+                  pendingSelectionRef.current = { start: start + insertion.length, end: start + insertion.length };
                 } else {
                   current.content = existingContent + (existingContent ? " " : "") + transcriptToInsert;
+                  pendingSelectionRef.current = { start: current.content.length, end: current.content.length };
                 }
               }
               list = current.children;
             }
             return newHierarchy;
           });
-          scrollToCursor();
         }
       };
 
@@ -420,10 +437,6 @@ export function PromptMachineApp() {
           } catch (e) {}
         }
       };
-
-      recognitionRef.current.onerror = (event: any) => {
-        if (event.error === 'network') {}
-      };
     }
 
     return () => {
@@ -431,7 +444,7 @@ export function PromptMachineApp() {
         recognitionRef.current.stop();
       }
     };
-  }, [activePath, scrollToCursor]);
+  }, [activePath]);
 
   const handleAddTabAtLevel = (levelIndex: number) => {
     saveToHistory();
@@ -516,6 +529,7 @@ export function PromptMachineApp() {
     try {
       const expanded = await aiPromptExpander({ briefPromptIdea: currentNode.content });
       updateNodeAtCurrentPath({ content: expanded });
+      pendingSelectionRef.current = { start: expanded.length, end: expanded.length };
     } catch (error) {
     } finally {
       setIsExpanding(false);
@@ -758,10 +772,17 @@ export function PromptMachineApp() {
                   className="flex-1 w-full p-8 pr-20 text-xl font-body resize-none border-none focus-visible:ring-0 bg-transparent placeholder:text-slate-300 leading-relaxed overflow-y-auto"
                   placeholder={`In "${currentNode.name}" schreiben...`}
                   value={currentNode.content}
-                  onChange={(e) => updateNodeAtCurrentPath({ content: e.target.value })}
+                  onChange={(e) => {
+                    const target = e.target as HTMLTextAreaElement;
+                    updateNodeAtCurrentPath({ content: target.value });
+                  }}
                   onInput={(e) => {
                     const target = e.target as HTMLTextAreaElement;
-                    target.scrollTop = target.scrollHeight;
+                    // Standard visual scroll behavior
+                    const isAtBottom = target.scrollHeight - target.scrollTop <= target.clientHeight + 100;
+                    if (isAtBottom) {
+                      target.scrollTop = target.scrollHeight;
+                    }
                   }}
                 />
                 
