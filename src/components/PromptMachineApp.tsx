@@ -510,7 +510,12 @@ export function PromptMachineApp() {
           ))}
         </div>
         
-        <div className="absolute left-1/2 -bottom-10 -translate-x-1/2 flex items-center justify-center z-[60]">
+        <div className="absolute left-1/2 -bottom-10 -translate-x-1/2 flex items-center gap-4 z-[60]">
+          <div className="flex items-center gap-2 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-full border shadow-md animate-in fade-in slide-in-from-bottom-2">
+            <div className="w-1.5 h-4 bg-accent rounded-full" />
+            <h2 className="text-sm font-headline font-bold text-slate-700 tracking-tight">Editor</h2>
+          </div>
+
           <Button
             variant="secondary"
             size="icon"
@@ -527,17 +532,10 @@ export function PromptMachineApp() {
         </div>
       </nav>
 
-      <main className="flex-1 p-6 max-w-6xl mx-auto w-full pt-12">
+      <main className="flex-1 p-6 max-w-6xl mx-auto w-full pt-10">
         {currentNode ? (
           <div className="flex flex-col gap-10">
             <div className="flex flex-col gap-4">
-              <div className="flex items-center gap-2 px-2">
-                <div className="w-2 h-8 bg-accent rounded-full" />
-                <h2 className="text-xl font-headline font-bold text-slate-700">
-                  Editor
-                </h2>
-              </div>
-              
               <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden min-h-[500px] flex flex-col relative group/editor">
                 <div className="absolute top-4 right-4 z-10 flex flex-col gap-2 opacity-70 group-hover/editor:opacity-100 transition-opacity">
                   <Button
@@ -836,4 +834,3 @@ function TabRow({
     </div>
   );
 }
-
