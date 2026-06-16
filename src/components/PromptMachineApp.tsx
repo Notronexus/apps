@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -35,6 +34,7 @@ interface TabNode {
 const STORAGE_KEY = "promptmachine-v18";
 const THEME_KEY = "promptmachine-theme";
 const ACTIVE_PATH_KEY = "promptmachine-active-path";
+const BACKUP_DATE_KEY = "promptmachine-last-backup";
 
 const THEMES = [
   { name: "Standard Blau", hsl: "219 64% 52%" },
@@ -62,6 +62,7 @@ export function PromptMachineApp() {
   const [isNavCollapsed, setIsNavCollapsed] = useState(false);
   const [currentTheme, setCurrentTheme] = useState(THEMES[0].hsl);
   const [isListening, setIsListening] = useState(false);
+  const [lastBackupDate, setLastBackupDate] = useState<string | null>(null);
   
   const recognitionRef = useRef<any>(null);
   const isListeningRef = useRef(false);
@@ -83,11 +84,16 @@ export function PromptMachineApp() {
     const saved = localStorage.getItem(STORAGE_KEY);
     const savedTheme = localStorage.getItem(THEME_KEY);
     const savedPath = localStorage.getItem(ACTIVE_PATH_KEY);
+    const savedBackup = localStorage.getItem(BACKUP_DATE_KEY);
     
     if (savedTheme) {
       setCurrentTheme(savedTheme);
       document.documentElement.style.setProperty('--primary', savedTheme);
       document.documentElement.style.setProperty('--ring', savedTheme);
+    }
+
+    if (savedBackup) {
+      setLastBackupDate(savedBackup);
     }
 
     if (saved) {
@@ -142,10 +148,15 @@ export function PromptMachineApp() {
     const blob = new Blob([data], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
+    const dateStr = new Date().toLocaleString('de-DE');
+    
     a.href = url;
     a.download = `promptmachine-backup-${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    
+    setLastBackupDate(dateStr);
+    localStorage.setItem(BACKUP_DATE_KEY, dateStr);
   };
 
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -563,10 +574,13 @@ export function PromptMachineApp() {
                 </div>
 
                 <div className="space-y-3">
-                  <Label className="flex items-center gap-2"><Download className="w-4 h-4" /> Datensicherung</Label>
+                  <Label className="flex items-center gap-2">
+                    <Download className="w-4 h-4" /> 
+                    {lastBackupDate ? `Letztes Backup: ${lastBackupDate}` : "Noch keine Sicherung"}
+                  </Label>
                   <div className="grid grid-cols-2 gap-2">
                     <Button variant="outline" onClick={handleExport} className="w-full">
-                      <Download className="w-4 h-4 mr-2" /> Backup laden
+                      <Download className="w-4 h-4 mr-2" /> Backup machen
                     </Button>
                     <Button variant="outline" onClick={() => fileInputRef.current?.click()} className="w-full">
                       <Upload className="w-4 h-4 mr-2" /> Importieren
@@ -954,7 +968,7 @@ function TabRow({
                     e.stopPropagation();
                     onAddChild(tab.id, fullPath);
                   }}
-                  title="Unter-Tab hinzufügen (Balken öffnen)"
+                  title="Unter-Tab hinzufügen"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </Button>
