@@ -456,7 +456,7 @@ export function PromptMachineApp() {
               </div>
               
               <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden min-h-[500px] flex flex-col relative group/editor">
-                {/* Floating Editor Actions */}
+                {/* Floating Editor Actions (Top Right) */}
                 <div className="absolute top-4 right-4 z-10 opacity-70 group-hover/editor:opacity-100 transition-opacity">
                   <Button
                     variant="secondary"
@@ -469,8 +469,8 @@ export function PromptMachineApp() {
                   </Button>
                 </div>
 
-                {/* Paste Button (Middle Right) */}
-                <div className="absolute top-1/2 -translate-y-1/2 right-4 z-10 opacity-70 group-hover/editor:opacity-100 transition-opacity">
+                {/* Main Editor Controls (Stacked Middle Right) */}
+                <div className="absolute top-1/2 -translate-y-1/2 right-4 z-10 flex flex-col gap-3 opacity-70 group-hover/editor:opacity-100 transition-opacity">
                   <Button
                     variant="secondary"
                     size="icon"
@@ -480,10 +480,7 @@ export function PromptMachineApp() {
                   >
                     <ClipboardPaste className="w-6 h-6 text-slate-600" />
                   </Button>
-                </div>
-
-                {/* Save Button (Bottom Right) */}
-                <div className="absolute bottom-4 right-4 z-10 opacity-70 group-hover/editor:opacity-100 transition-opacity">
+                  
                   <Button
                     variant="default"
                     size="icon"
