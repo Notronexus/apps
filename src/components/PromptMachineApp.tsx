@@ -339,6 +339,7 @@ export function PromptMachineApp() {
     const after = currentContent.substring(end);
     
     let insertion = ".\n";
+    // Wenn es bereits mit einem Umbruch oder Punkt endet, nur einen weiteren Umbruch hinzufügen
     if (before.endsWith("\n") || before.endsWith(".")) {
       insertion = "\n";
     }
@@ -615,7 +616,7 @@ export function PromptMachineApp() {
         isNavCollapsed ? "h-2 border-b-4 border-slate-300" : "min-h-[72px]"
       )}>
         <div className={cn("flex flex-col", isNavCollapsed && "hidden")}>
-          {Array.from({ length: activePath.length + 1 }).map((_, index) => (
+          {Array.from({ length: activePath.length }).map((_, index) => (
             <TabRow
               key={index}
               level={index}
