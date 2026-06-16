@@ -1,8 +1,7 @@
-
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, Trash2, Check, ClipboardPaste, Mic, MicOff, Palette } from "lucide-react";
+import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, Trash2, Check, ClipboardPaste, Mic, MicOff, Palette, CornerDownLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { aiPromptExpander } from "@/ai/flows/ai-prompt-expander";
@@ -242,7 +241,26 @@ export function PromptMachineApp() {
       if (text) {
         const node = findNodeByPath(activePath);
         if (node) {
-          updateNodeAtCurrentPath({ content: node.content + text });
+          const textarea = textareaRef.current;
+          if (textarea) {
+            const start = textarea.selectionStart;
+            const end = textarea.selectionEnd;
+            const currentContent = node.content || "";
+            const before = currentContent.substring(0, start);
+            const after = currentContent.substring(end);
+            const newContent = before + text + after;
+            updateNodeAtCurrentPath({ content: newContent });
+            
+            const newCursorPos = start + text.length;
+            setTimeout(() => {
+              if (textareaRef.current) {
+                textareaRef.current.focus();
+                textareaRef.current.setSelectionRange(newCursorPos, newCursorPos);
+              }
+            }, 0);
+          } else {
+            updateNodeAtCurrentPath({ content: node.content + text });
+          }
         }
       }
     } catch (err) {}
@@ -250,6 +268,31 @@ export function PromptMachineApp() {
 
   const handleClearEditor = () => {
     updateNodeAtCurrentPath({ content: "" });
+  };
+
+  const handleEnterWithDot = () => {
+    const textarea = textareaRef.current;
+    const currentNode = findNodeByPath(activePath);
+    if (!textarea || !currentNode) return;
+
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const currentContent = currentNode.content || "";
+
+    const before = currentContent.substring(0, start);
+    const after = currentContent.substring(end);
+    const insertion = ".\n";
+    const newContent = before + insertion + after;
+
+    updateNodeAtCurrentPath({ content: newContent });
+
+    setTimeout(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        const newPos = start + insertion.length;
+        textareaRef.current.setSelectionRange(newPos, newPos);
+      }
+    }, 0);
   };
 
   useEffect(() => {
@@ -581,6 +624,16 @@ export function PromptMachineApp() {
                   >
                     {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
                   </Button>
+
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="h-10 w-10 rounded-full shadow-md bg-white/90 backdrop-blur-sm border border-slate-200 text-slate-500 hover:text-primary transition-all"
+                    onClick={handleEnterWithDot}
+                    title="Punkt & Neue Zeile"
+                  >
+                    <CornerDownLeft className="w-5 h-5" />
+                  </Button>
                 </div>
 
                 <div className="absolute top-1/2 -translate-y-1/2 right-4 z-10 flex flex-col gap-4 opacity-80 group-hover/editor:opacity-100 transition-opacity">
@@ -589,7 +642,7 @@ export function PromptMachineApp() {
                     size="icon"
                     className="h-12 w-12 rounded-full shadow-lg bg-white border-2 border-slate-100 hover:bg-slate-50 hover:scale-110 transition-all"
                     onClick={handlePasteFromClipboard}
-                    title="Aus Zwischenablage einfügen"
+                    title="An Cursorposition einfügen"
                   >
                     <ClipboardPaste className="w-6 h-6 text-slate-600" />
                   </Button>
