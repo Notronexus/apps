@@ -65,6 +65,7 @@ export function PromptMachineApp() {
   const recognitionRef = useRef<any>(null);
   const isListeningRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const saveToHistory = useCallback(() => {
     setPastStates(prev => [...prev.slice(-19), JSON.parse(JSON.stringify(hierarchy))]);
@@ -268,6 +269,7 @@ export function PromptMachineApp() {
         }
         
         if (finalTranscript) {
+          const transcriptToInsert = finalTranscript.trim();
           setHierarchy(prev => {
             const newHierarchy = JSON.parse(JSON.stringify(prev));
             let list = newHierarchy;
@@ -278,7 +280,31 @@ export function PromptMachineApp() {
               if (!current) return prev;
               if (id === activePath[activePath.length - 1]) {
                 const existingContent = current.content || "";
-                current.content = existingContent + (existingContent ? " " : "") + finalTranscript.trim();
+                const textarea = textareaRef.current;
+                
+                if (textarea) {
+                  const start = textarea.selectionStart;
+                  const end = textarea.selectionEnd;
+                  
+                  const before = existingContent.substring(0, start);
+                  const after = existingContent.substring(end);
+                  
+                  const needsLeadingSpace = before.length > 0 && !before.endsWith(' ') && !before.endsWith('\n');
+                  const needsTrailingSpace = after.length > 0 && !after.startsWith(' ') && !after.startsWith('\n');
+                  
+                  const insertion = (needsLeadingSpace ? " " : "") + transcriptToInsert + (needsTrailingSpace ? " " : "");
+                  current.content = before + insertion + after;
+                  
+                  const newCursorPos = start + insertion.length;
+                  setTimeout(() => {
+                    if (textareaRef.current) {
+                      textareaRef.current.focus();
+                      textareaRef.current.setSelectionRange(newCursorPos, newCursorPos);
+                    }
+                  }, 0);
+                } else {
+                  current.content = existingContent + (existingContent ? " " : "") + transcriptToInsert;
+                }
               }
               list = current.children;
             }
@@ -582,6 +608,7 @@ export function PromptMachineApp() {
                 </div>
 
                 <Textarea
+                  ref={textareaRef}
                   className="flex-1 w-full p-8 pr-20 text-xl font-body resize-none border-none focus-visible:ring-0 bg-transparent placeholder:text-slate-300 leading-relaxed"
                   placeholder={`In "${currentNode.name}" schreiben...`}
                   value={currentNode.content}
