@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -148,18 +147,6 @@ export function PromptMachineApp() {
       }
     };
     reader.readAsText(file);
-  };
-
-  const handleReset = () => {
-    if (confirm("Möchtest du die App wirklich zurücksetzen? Alle erstellten Daten werden entfernt und nur die Standard-Installation bleibt übrig.")) {
-      setPastStates([]);
-      const initial = [createDefaultNode("Haupt-Tab")];
-      setHierarchy(initial);
-      setActivePath([initial[0].id]);
-      localStorage.removeItem(STORAGE_KEY);
-      // Optional: Theme auch zurücksetzen?
-      // handleThemeChange(THEMES[0].hsl);
-    }
   };
 
   // Path Validator
@@ -383,12 +370,6 @@ export function PromptMachineApp() {
                       onChange={handleImport}
                     />
                   </div>
-                </div>
-
-                <div className="pt-4 border-t">
-                  <Button variant="destructive" onClick={handleReset} className="w-full">
-                    <RefreshCw className="w-4 h-4 mr-2" /> Auf Werkseinstellungen zurücksetzen
-                  </Button>
                 </div>
               </div>
             </DialogContent>
