@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, Trash2, Check, ClipboardPaste, Mic, MicOff, Palette, CornerDownLeft, FileText, Folder } from "lucide-react";
+import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, Trash2, Check, ClipboardPaste, Mic, MicOff, Palette, CornerDownLeft, File, Folder } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { aiPromptExpander } from "@/ai/flows/ai-prompt-expander";
@@ -867,8 +867,8 @@ function TabRow({
               >
                 <div className="flex flex-col gap-1 items-center justify-center -ml-2 mr-1">
                   <div className="relative flex items-center justify-center h-5 w-5" title={`${promptCount} Prompts`}>
-                    <FileText className="w-5 h-5 text-primary" strokeWidth={2.5} />
-                    <span className="absolute mt-0.5 text-[8px] font-bold text-primary">
+                    <File className="w-5 h-5 text-primary" strokeWidth={2} />
+                    <span className="absolute mt-0.5 text-[9px] font-bold text-primary leading-none">
                       {promptCount}
                     </span>
                   </div>
