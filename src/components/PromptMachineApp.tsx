@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, RefreshCw, Palette, Trash2, Check } from "lucide-react";
+import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, RefreshCw, Palette, Trash2, Check, ClipboardPaste } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { aiPromptExpander } from "@/ai/flows/ai-prompt-expander";
@@ -193,7 +193,6 @@ export function PromptMachineApp() {
   };
 
   const updateNodeAtCurrentPath = (updates: Partial<TabNode>) => {
-    saveToHistory();
     setHierarchy(prev => {
       const newHierarchy = JSON.parse(JSON.stringify(prev));
       let list = newHierarchy;
@@ -219,6 +218,7 @@ export function PromptMachineApp() {
     const currentNode = findNodeByPath(activePath);
     if (!currentNode || !currentNode.content.trim()) return;
 
+    saveToHistory();
     const textToSave = currentNode.content;
     const newPrompt: PromptEntry = {
       id: Math.random().toString(36).substring(7),
@@ -237,6 +237,26 @@ export function PromptMachineApp() {
   const handleLoadPrompt = (text: string) => {
     updateNodeAtCurrentPath({ content: text });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handlePasteFromClipboard = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) {
+        const currentNode = findNodeByPath(activePath);
+        if (currentNode) {
+          updateNodeAtCurrentPath({ content: currentNode.content + text });
+        }
+      }
+    } catch (err) {
+      // Clipboard access might be denied
+    }
+  };
+
+  const handleClearEditor = () => {
+    if (confirm("Möchtest du den Text im Editor wirklich löschen?")) {
+      updateNodeAtCurrentPath({ content: "" });
+    }
   };
 
   const handleAddTabAtLevel = (levelIndex: number) => {
@@ -435,7 +455,29 @@ export function PromptMachineApp() {
                 </h2>
               </div>
               
-              <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden min-h-[500px] flex flex-col">
+              <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden min-h-[500px] flex flex-col relative group/editor">
+                {/* Floating Editor Actions */}
+                <div className="absolute top-4 right-4 flex gap-2 z-10 opacity-70 group-hover/editor:opacity-100 transition-opacity">
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="h-10 w-10 rounded-full shadow-md bg-white/90 backdrop-blur-sm border border-slate-200 hover:bg-slate-100"
+                    onClick={handlePasteFromClipboard}
+                    title="Aus Zwischenablage einfügen"
+                  >
+                    <ClipboardPaste className="w-5 h-5 text-slate-600" />
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="h-10 w-10 rounded-full shadow-md bg-white/90 backdrop-blur-sm border border-slate-200 text-destructive hover:bg-destructive/10"
+                    onClick={handleClearEditor}
+                    title="Text löschen"
+                  >
+                    <Trash2 className="w-5 h-5" />
+                  </Button>
+                </div>
+
                 <Textarea
                   className="flex-1 w-full p-8 text-xl font-body resize-none border-none focus-visible:ring-0 bg-transparent placeholder:text-slate-300 leading-relaxed"
                   placeholder={`In "${currentNode.name}" schreiben...`}
