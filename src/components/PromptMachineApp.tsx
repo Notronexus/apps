@@ -1,8 +1,8 @@
 
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Check } from "lucide-react";
+import React, { useState, useEffect, useCallback } from "react";
+import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Check, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { aiPromptExpander } from "@/ai/flows/ai-prompt-expander";
@@ -35,11 +35,25 @@ const createDefaultNode = (name: string): TabNode => ({
 
 export function PromptMachineApp() {
   const [hierarchy, setHierarchy] = useState<TabNode[]>([]);
+  const [pastStates, setPastStates] = useState<TabNode[][]>([]);
   const [activePath, setActivePath] = useState<string[]>([]);
   const [isRenameMode, setIsRenameMode] = useState(false);
   const [isExpanding, setIsExpanding] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [isNavCollapsed, setIsNavCollapsed] = useState(false);
+
+  // Helper to save history before state changes
+  const saveToHistory = useCallback(() => {
+    setPastStates(prev => [...prev.slice(-19), JSON.parse(JSON.stringify(hierarchy))]);
+  }, [hierarchy]);
+
+  // Undo Function
+  const handleUndo = () => {
+    if (pastStates.length === 0) return;
+    const previous = pastStates[pastStates.length - 1];
+    setPastStates(prev => prev.slice(0, -1));
+    setHierarchy(previous);
+  };
 
   // Initial Load
   useEffect(() => {
@@ -104,6 +118,7 @@ export function PromptMachineApp() {
   };
 
   const updateNodeAtCurrentPath = (updates: Partial<TabNode>) => {
+    saveToHistory();
     setHierarchy(prev => {
       const newHierarchy = JSON.parse(JSON.stringify(prev));
       let list = newHierarchy;
@@ -150,6 +165,7 @@ export function PromptMachineApp() {
   };
 
   const handleAddTabAtLevel = (levelIndex: number) => {
+    saveToHistory();
     setHierarchy(prev => {
       const newHierarchy = JSON.parse(JSON.stringify(prev));
       const pathUntilParent = activePath.slice(0, levelIndex);
@@ -172,6 +188,7 @@ export function PromptMachineApp() {
   };
 
   const handleRenameTab = (id: string, newName: string) => {
+    // We don't save every keystroke to history, but we can save once when mode starts or when change is committed
     setHierarchy(prev => {
       const updateRecursively = (nodes: TabNode[]): TabNode[] => {
         return nodes.map(node => {
@@ -212,6 +229,16 @@ export function PromptMachineApp() {
         </div>
         <div className="flex items-center gap-2">
           <Button
+            variant="outline"
+            size="icon"
+            onClick={handleUndo}
+            disabled={pastStates.length === 0}
+            title="Letzte Aktion rückgängig machen"
+            className="text-slate-500 hover:text-primary transition-colors"
+          >
+            <Undo2 className="w-5 h-5" />
+          </Button>
+          <Button
             variant={isRenameMode ? "default" : "outline"}
             size="icon"
             onClick={() => setIsRenameMode(!isRenameMode)}
@@ -239,28 +266,29 @@ export function PromptMachineApp() {
               isRenameMode={isRenameMode}
               onRename={handleRenameTab}
               setIsRenameMode={setIsRenameMode}
+              saveToHistory={saveToHistory}
             />
           ))}
         </div>
         
-        <div className="absolute left-1/2 -bottom-16 -translate-x-1/2 flex items-center justify-center z-[60]">
+        <div className="absolute left-1/2 -bottom-24 -translate-x-1/2 flex items-center justify-center z-[60]">
           <Button
             variant="secondary"
             size="icon"
             onClick={() => setIsNavCollapsed(!isNavCollapsed)}
-            className="w-16 h-14 rounded-full shadow-2xl border-4 border-slate-200 bg-white hover:bg-slate-50 hover:scale-110 transition-all flex items-center justify-center ring-4 ring-primary/5"
+            className="w-20 h-16 rounded-full shadow-2xl border-4 border-white bg-primary hover:bg-primary/90 hover:scale-110 transition-all flex items-center justify-center ring-8 ring-primary/10"
             title={isNavCollapsed ? "Tabs ausklappen" : "Tabs einklappen"}
           >
             {isNavCollapsed ? (
-              <ChevronDown className="w-8 h-8 text-primary" />
+              <ChevronDown className="w-10 h-10 text-white" />
             ) : (
-              <ChevronUp className="w-8 h-8 text-primary" />
+              <ChevronUp className="w-10 h-10 text-white" />
             )}
           </Button>
         </div>
       </nav>
 
-      <main className="flex-1 p-6 max-w-6xl mx-auto w-full pt-16">
+      <main className="flex-1 p-6 max-w-6xl mx-auto w-full pt-20">
         {currentNode ? (
           <div className="flex flex-col gap-10">
             <div className="flex flex-col gap-4">
@@ -395,6 +423,7 @@ interface TabRowProps {
   isRenameMode: boolean;
   onRename: (id: string, name: string) => void;
   setIsRenameMode: (val: boolean) => void;
+  saveToHistory: () => void;
 }
 
 function TabRow({
@@ -406,6 +435,7 @@ function TabRow({
   isRenameMode,
   onRename,
   setIsRenameMode,
+  saveToHistory,
 }: TabRowProps) {
   let tabsToShow: TabNode[] = [];
   if (level === 0) {
@@ -470,9 +500,14 @@ function TabRow({
                       value={tab.name}
                       autoFocus
                       onChange={(e) => onRename(tab.id, e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && setIsRenameMode(false)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          saveToHistory();
+                          setIsRenameMode(false);
+                        }
+                      }}
                     />
-                    <Check className="w-4 h-4 text-green-500" />
+                    <Check className="w-4 h-4 text-green-500" onClick={() => { saveToHistory(); setIsRenameMode(false); }} />
                   </div>
                 ) : (
                   <span className="max-w-[150px] truncate">{tab.name}</span>
@@ -495,3 +530,4 @@ function TabRow({
     </div>
   );
 }
+
