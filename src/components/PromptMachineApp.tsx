@@ -197,6 +197,15 @@ export function PromptMachineApp() {
     });
   }, [activePath]);
 
+  const scrollToCursor = useCallback(() => {
+    setTimeout(() => {
+      const textarea = textareaRef.current;
+      if (textarea) {
+        textarea.scrollTop = textarea.scrollHeight;
+      }
+    }, 10);
+  }, []);
+
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text).catch(() => {});
   };
@@ -256,6 +265,7 @@ export function PromptMachineApp() {
               if (textareaRef.current) {
                 textareaRef.current.focus();
                 textareaRef.current.setSelectionRange(newCursorPos, newCursorPos);
+                textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
               }
             }, 0);
           } else {
@@ -291,6 +301,7 @@ export function PromptMachineApp() {
         textareaRef.current.focus();
         const newPos = start + insertion.length;
         textareaRef.current.setSelectionRange(newPos, newPos);
+        textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
       }
     }, 0);
   };
@@ -343,6 +354,7 @@ export function PromptMachineApp() {
                     if (textareaRef.current) {
                       textareaRef.current.focus();
                       textareaRef.current.setSelectionRange(newCursorPos, newCursorPos);
+                      textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
                     }
                   }, 0);
                 } else {
@@ -662,10 +674,14 @@ export function PromptMachineApp() {
 
                 <Textarea
                   ref={textareaRef}
-                  className="flex-1 w-full p-8 pr-20 text-xl font-body resize-none border-none focus-visible:ring-0 bg-transparent placeholder:text-slate-300 leading-relaxed"
+                  className="flex-1 w-full p-8 pr-20 text-xl font-body resize-none border-none focus-visible:ring-0 bg-transparent placeholder:text-slate-300 leading-relaxed overflow-y-auto"
                   placeholder={`In "${currentNode.name}" schreiben...`}
                   value={currentNode.content}
                   onChange={(e) => updateNodeAtCurrentPath({ content: e.target.value })}
+                  onInput={(e) => {
+                    const target = e.target as HTMLTextAreaElement;
+                    target.scrollTop = target.scrollHeight;
+                  }}
                 />
                 
                 <div className="p-4 bg-slate-50/80 border-t flex flex-col gap-4">
