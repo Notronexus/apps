@@ -504,11 +504,11 @@ export function PromptMachineApp() {
   const currentNode = findNodeByPath(activePath);
 
   return (
-    <div className={cn(
-      "flex flex-col min-h-screen bg-slate-50 text-foreground transition-all duration-700",
-      isRenameMode && "grayscale"
-    )}>
-      <header className="flex items-center justify-between px-6 py-4 bg-white border-b shadow-sm sticky top-0 z-50">
+    <div className="flex flex-col min-h-screen bg-slate-50 text-foreground transition-all duration-700">
+      <header className={cn(
+        "flex items-center justify-between px-6 py-4 bg-white border-b shadow-sm sticky top-0 z-50 transition-all duration-700",
+        isRenameMode && "grayscale"
+      )}>
         <div className="flex items-center gap-2">
           <div className="bg-primary p-2 rounded-lg transition-colors">
             <Sparkles className="w-6 h-6 text-white" />
@@ -636,7 +636,10 @@ export function PromptMachineApp() {
         </div>
       </nav>
 
-      <main className="flex-1 p-6 max-w-6xl mx-auto w-full pt-10">
+      <main className={cn(
+        "flex-1 p-6 max-w-6xl mx-auto w-full pt-10 transition-all duration-700",
+        isRenameMode && "grayscale"
+      )}>
         {currentNode ? (
           <div className="flex flex-col gap-10">
             <div className="flex flex-col gap-4">
@@ -872,7 +875,7 @@ function TabRow({
 
   return (
     <div className={cn(
-      "flex items-center overflow-x-auto whitespace-nowrap scrollbar-hide px-4 border-b last:border-b-0",
+      "flex items-center overflow-x-auto whitespace-nowrap scrollbar-hide px-4 border-b last:border-b-0 transition-all duration-700",
       level > 0 ? "bg-slate-50/80 min-h-[64px]" : "bg-white min-h-[72px]"
     )}>
       <div className="flex items-center gap-1">
@@ -887,15 +890,16 @@ function TabRow({
               <div
                 onClick={() => setActivePath(fullPath)}
                 className={cn(
-                  "flex items-center gap-3 px-6 transition-all duration-200 border-b-2 font-medium text-sm select-none cursor-pointer",
+                  "flex items-center gap-3 px-6 transition-all duration-700 border-b-2 font-medium text-sm select-none cursor-pointer",
                   isActive
                     ? "bg-accent/10 text-accent border-accent"
                     : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50",
                   level === 0 ? "h-[72px]" : "h-[64px]",
-                  !isRenameMode && "pr-12"
+                  !isRenameMode && "pr-12",
+                  isRenameMode && !isActive && "grayscale"
                 )}
               >
-                <div className="flex flex-col gap-1 items-center justify-center -ml-2 mr-1">
+                <div className={cn("flex flex-col gap-1 items-center justify-center -ml-2 mr-1 transition-all", isRenameMode && "grayscale")}>
                   <div className="relative flex items-center justify-center h-5 w-5" title={`${promptCount} Prompts`}>
                     <File className="w-5 h-5 text-primary" strokeWidth={2} />
                     <span className="absolute mt-0.5 text-[9px] font-bold text-primary leading-none">
@@ -926,12 +930,12 @@ function TabRow({
                         }}
                       />
                     ) : (
-                      <span className="max-w-[150px] truncate">{tab.name}</span>
+                      <span className="max-w-[150px] truncate grayscale">{tab.name}</span>
                     )}
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-6 w-6 text-slate-400 hover:text-destructive p-0"
+                      className="h-6 w-6 text-red-500 hover:text-red-600 hover:bg-red-50 p-0"
                       onClick={() => onDelete(tab.id)}
                       title="Tab löschen"
                     >
@@ -968,7 +972,10 @@ function TabRow({
           variant="ghost"
           size="sm"
           onClick={onAdd}
-          className="h-8 w-8 p-0 rounded-full text-slate-400 hover:text-primary hover:bg-primary/5 ml-2"
+          className={cn(
+            "h-8 w-8 p-0 rounded-full text-slate-400 hover:text-primary hover:bg-primary/5 ml-2 transition-all",
+            isRenameMode && "grayscale"
+          )}
           title="Neuen Tab auf dieser Ebene erstellen"
         >
           <Plus className="w-4 h-4" />
