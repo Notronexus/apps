@@ -94,7 +94,6 @@ export function PromptMachineApp() {
         const parsed = JSON.parse(saved);
         setHierarchy(parsed);
         
-        // Versuchen, den letzten aktiven Pfad wiederherzustellen
         if (savedPath) {
           try {
             const parsedPath = JSON.parse(savedPath);
@@ -498,7 +497,7 @@ export function PromptMachineApp() {
             size="icon"
             onClick={handleUndo}
             disabled={pastStates.length === 0}
-            title="Letzte Aktion rückgängig machen (Retour)"
+            title="Letzte Aktion rückgängig machen"
             className="text-slate-500 hover:text-primary transition-colors"
           >
             <Undo2 className="w-5 h-5" />
@@ -867,7 +866,7 @@ function TabRow({
                 )}
               >
                 <div className="flex flex-col gap-0.5 items-center justify-center -ml-2">
-                  <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-emerald-500 text-white shadow-sm border border-white" title="Prompts">
+                  <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-primary text-white shadow-sm border border-white" title="Prompts">
                     {promptCount}
                   </span>
                   <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-amber-600 text-white shadow-sm border border-white" title="Unter-Tabs">
