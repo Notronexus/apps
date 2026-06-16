@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, RefreshCw, Palette, Trash2, Check, ClipboardPaste, Mic, MicOff } from "lucide-react";
+import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, Trash2, Check, ClipboardPaste, Mic, MicOff, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { aiPromptExpander } from "@/ai/flows/ai-prompt-expander";
@@ -510,12 +510,7 @@ export function PromptMachineApp() {
           ))}
         </div>
         
-        <div className="absolute left-1/2 -bottom-10 -translate-x-1/2 flex items-center gap-4 z-[60]">
-          <div className="flex items-center gap-2 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-full border shadow-md animate-in fade-in slide-in-from-bottom-2">
-            <div className="w-1.5 h-4 bg-accent rounded-full" />
-            <h2 className="text-sm font-headline font-bold text-slate-700 tracking-tight">Editor</h2>
-          </div>
-
+        <div className="absolute left-1/2 -bottom-10 -translate-x-1/2 flex items-center z-[60]">
           <Button
             variant="secondary"
             size="icon"
