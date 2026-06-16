@@ -33,6 +33,7 @@ interface TabNode {
 
 const STORAGE_KEY = "promptmachine-v18";
 const THEME_KEY = "promptmachine-theme";
+const ACTIVE_PATH_KEY = "promptmachine-active-path";
 
 const THEMES = [
   { name: "Standard Blau", hsl: "219 64% 52%" },
@@ -80,6 +81,7 @@ export function PromptMachineApp() {
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     const savedTheme = localStorage.getItem(THEME_KEY);
+    const savedPath = localStorage.getItem(ACTIVE_PATH_KEY);
     
     if (savedTheme) {
       setCurrentTheme(savedTheme);
@@ -91,7 +93,16 @@ export function PromptMachineApp() {
       try {
         const parsed = JSON.parse(saved);
         setHierarchy(parsed);
-        if (parsed.length > 0) {
+        
+        // Versuchen, den letzten aktiven Pfad wiederherzustellen
+        if (savedPath) {
+          try {
+            const parsedPath = JSON.parse(savedPath);
+            setActivePath(parsedPath);
+          } catch (e) {
+            if (parsed.length > 0) setActivePath([parsed[0].id]);
+          }
+        } else if (parsed.length > 0) {
           setActivePath([parsed[0].id]);
         }
       } catch (e) {
@@ -112,6 +123,12 @@ export function PromptMachineApp() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(hierarchy));
     }
   }, [hierarchy, isLoaded]);
+
+  useEffect(() => {
+    if (isLoaded && activePath.length > 0) {
+      localStorage.setItem(ACTIVE_PATH_KEY, JSON.stringify(activePath));
+    }
+  }, [activePath, isLoaded]);
 
   const handleThemeChange = (hsl: string) => {
     setCurrentTheme(hsl);
@@ -310,7 +327,6 @@ export function PromptMachineApp() {
     const before = currentContent.substring(0, start);
     const after = currentContent.substring(end);
     
-    // Check if the text before caret already ends with a dot or a newline
     let insertion = ".\n";
     if (before.endsWith("\n") || before.endsWith(".")) {
       insertion = "\n";
