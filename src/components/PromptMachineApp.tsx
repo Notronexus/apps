@@ -896,7 +896,6 @@ function TabRow({
                     : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/50",
                   level === 0 ? "h-[72px]" : "h-[64px]",
                   !isRenameMode && "pr-12",
-                  isRenameMode && !isActive && "grayscale"
                 )}
               >
                 <div className={cn("flex flex-col gap-1 items-center justify-center -ml-2 mr-1 transition-all", isRenameMode && "grayscale")}>
@@ -916,33 +915,29 @@ function TabRow({
 
                 {isRenameMode ? (
                   <div className="flex items-center gap-2" onClick={e => e.stopPropagation()}>
-                    {isActive ? (
-                      <input
-                        className="bg-white border border-accent rounded px-2 py-0.5 outline-none w-32 shadow-sm text-slate-900"
-                        value={tab.name}
-                        autoFocus
-                        onChange={(e) => onRename(tab.id, e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            saveToHistory();
-                            setIsRenameMode(false);
-                          }
-                        }}
-                      />
-                    ) : (
-                      <span className="max-w-[150px] truncate grayscale">{tab.name}</span>
-                    )}
+                    <input
+                      className="bg-white border border-slate-300 rounded px-2 py-0.5 outline-none w-32 shadow-sm text-slate-900 focus:border-accent grayscale"
+                      value={tab.name}
+                      autoFocus={isActive}
+                      onChange={(e) => onRename(tab.id, e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          saveToHistory();
+                          setIsRenameMode(false);
+                        }
+                      }}
+                    />
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-6 w-6 text-red-500 hover:text-red-600 hover:bg-red-50 p-0"
+                      className="h-6 w-6 text-red-500 hover:text-red-600 hover:bg-red-50 p-0 transition-transform hover:scale-125"
                       onClick={() => onDelete(tab.id)}
                       title="Tab löschen"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                     {isActive && (
-                      <Check className="w-4 h-4 text-green-500 cursor-pointer" onClick={() => { saveToHistory(); setIsRenameMode(false); }} />
+                      <Check className="w-4 h-4 text-green-500 cursor-pointer grayscale" onClick={() => { saveToHistory(); setIsRenameMode(false); }} />
                     )}
                   </div>
                 ) : (
