@@ -232,6 +232,15 @@ export function PromptMachineApp() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleDeletePrompt = (promptId: string) => {
+    const node = findNodeByPath(activePath);
+    if (!node) return;
+
+    saveToHistory();
+    const updatedPrompts = node.prompts.filter(p => p.id !== promptId);
+    updateNodeAtCurrentPath({ prompts: updatedPrompts });
+  };
+
   const handlePasteFromClipboard = async () => {
     try {
       const text = await navigator.clipboard.readText();
@@ -657,6 +666,15 @@ export function PromptMachineApp() {
                           >
                             <Copy className="w-3 h-3 mr-2" />
                             Kopieren
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            onClick={() => handleDeletePrompt(prompt.id)}
+                            className="h-8 w-8 rounded-full text-slate-400 hover:text-destructive hover:bg-destructive/10 transition-all"
+                            title="Prompt löschen"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </Button>
                         </div>
                       </div>
