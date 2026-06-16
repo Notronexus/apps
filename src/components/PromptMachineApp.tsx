@@ -531,13 +531,13 @@ export function PromptMachineApp() {
             variant="secondary"
             size="icon"
             onClick={() => setIsNavCollapsed(!isNavCollapsed)}
-            className="w-20 h-16 rounded-full shadow-2xl border-4 border-white bg-primary hover:bg-primary/90 hover:scale-110 transition-all flex items-center justify-center ring-8 ring-primary/10"
+            className="w-14 h-10 rounded-full shadow-2xl border-4 border-white bg-primary hover:bg-primary/90 hover:scale-110 transition-all flex items-center justify-center ring-4 ring-primary/10"
             title={isNavCollapsed ? "Tabs ausklappen" : "Tabs einklappen"}
           >
             {isNavCollapsed ? (
-              <ChevronDown className="w-10 h-10 text-white" />
+              <ChevronDown className="w-6 h-6 text-white" />
             ) : (
-              <ChevronUp className="w-10 h-10 text-white" />
+              <ChevronUp className="w-6 h-6 text-white" />
             )}
           </Button>
         </div>
