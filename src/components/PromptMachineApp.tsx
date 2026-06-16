@@ -60,7 +60,9 @@ export function PromptMachineApp() {
   const [isNavCollapsed, setIsNavCollapsed] = useState(false);
   const [currentTheme, setCurrentTheme] = useState(THEMES[0].hsl);
   const [isListening, setIsListening] = useState(false);
+  
   const recognitionRef = useRef<any>(null);
+  const isListeningRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Helper to save history before state changes
@@ -254,7 +256,7 @@ export function PromptMachineApp() {
       const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
       recognitionRef.current = new SpeechRecognition();
       recognitionRef.current.continuous = true;
-      recognitionRef.current.interimResults = true;
+      recognitionRef.current.interimResults = false; // Disable interim results to prevent duplicate appends
       recognitionRef.current.lang = 'de-DE';
 
       recognitionRef.current.onresult = (event: any) => {
@@ -264,8 +266,8 @@ export function PromptMachineApp() {
             finalTranscript += event.results[i][0].transcript;
           }
         }
+        
         if (finalTranscript) {
-          // Access existing content directly from the state to ensure we append correctly
           setHierarchy(prev => {
             const newHierarchy = JSON.parse(JSON.stringify(prev));
             let list = newHierarchy;
@@ -276,7 +278,7 @@ export function PromptMachineApp() {
               if (!current) return prev;
               if (id === activePath[activePath.length - 1]) {
                 const existingContent = current.content || "";
-                current.content = existingContent + (existingContent ? " " : "") + finalTranscript;
+                current.content = existingContent + (existingContent ? " " : "") + finalTranscript.trim();
               }
               list = current.children;
             }
@@ -286,27 +288,29 @@ export function PromptMachineApp() {
       };
 
       recognitionRef.current.onend = () => {
-        // If isListening is still true, it means it stopped due to silence or network, so we restart it
-        // unless we explicitly stopped it in toggleListening
-        if (recognitionRef.current.isManuallyStopped) {
-          setIsListening(false);
-          recognitionRef.current.isManuallyStopped = false;
-        } else if (isListening) {
+        // Automatically restart if isListening is still true (handles browser timeouts/silence)
+        if (isListeningRef.current) {
           try {
             recognitionRef.current.start();
           } catch (e) {
-            setIsListening(false);
+            console.error("Recognition restart failed", e);
           }
         }
       };
 
       recognitionRef.current.onerror = (event: any) => {
-        console.error("Speech recognition error", event.error);
-        if (event.error !== 'no-speech') {
-          setIsListening(false);
+        if (event.error === 'network') {
+          console.error("Speech recognition network error");
         }
+        // Don't flip isListening here, let onend handle restart if needed
       };
     }
+
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+      }
+    };
   }, [activePath]);
 
   const toggleListening = () => {
@@ -316,16 +320,18 @@ export function PromptMachineApp() {
     }
 
     if (isListening) {
-      recognitionRef.current.isManuallyStopped = true;
+      isListeningRef.current = false;
       recognitionRef.current.stop();
       setIsListening(false);
     } else {
       try {
-        recognitionRef.current.isManuallyStopped = false;
+        isListeningRef.current = true;
         recognitionRef.current.start();
         setIsListening(true);
       } catch (e) {
         console.error("Could not start recognition", e);
+        isListeningRef.current = false;
+        setIsListening(false);
       }
     }
   };
