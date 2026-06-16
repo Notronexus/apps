@@ -84,7 +84,8 @@ export function PromptMachineApp() {
 
   // Synchronize caret position and scroll view after text updates
   useLayoutEffect(() => {
-    if (textareaRef.current) {
+    // Only focus if not in rename mode to prevent focus stealing from tab inputs
+    if (!isRenameMode && textareaRef.current) {
       // Ensure the caret is always visible without forcing keyboard unless active
       textareaRef.current.focus({ preventScroll: true });
       
@@ -101,14 +102,14 @@ export function PromptMachineApp() {
         pendingSelectionRef.current = null;
       }
     }
-  }, [hierarchy]);
+  }, [hierarchy, isRenameMode]);
 
   // Initial focus and on path change to show caret
   useEffect(() => {
-    if (isLoaded && textareaRef.current) {
+    if (isLoaded && !isRenameMode && textareaRef.current) {
       textareaRef.current.focus({ preventScroll: true });
     }
-  }, [activePath, isLoaded]);
+  }, [activePath, isLoaded, isRenameMode]);
 
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -788,6 +789,7 @@ export function PromptMachineApp() {
                   value={currentNode.content}
                   inputMode={isKeyboardActive ? "text" : "none"}
                   onClick={() => setIsKeyboardActive(true)}
+                  disabled={isRenameMode}
                   onChange={(e) => {
                     const target = e.target as HTMLTextAreaElement;
                     updateNodeAtCurrentPath({ content: target.value });
@@ -822,7 +824,7 @@ export function PromptMachineApp() {
                         variant="outline"
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={handleExpandPrompt}
-                        disabled={isExpanding || !currentNode.content}
+                        disabled={isExpanding || !currentNode.content || isRenameMode}
                         className="flex items-center gap-2 border-accent text-accent hover:bg-accent/5 rounded-full px-6"
                       >
                         <Sparkles className={cn("w-4 h-4", isExpanding && "animate-spin")} />
