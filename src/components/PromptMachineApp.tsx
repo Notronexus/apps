@@ -148,13 +148,13 @@ export function PromptMachineApp() {
     const blob = new Blob([data], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    const dateStr = new Date().toLocaleString('de-DE');
     
     a.href = url;
     a.download = `promptmachine-backup-${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
     
+    const dateStr = new Date().toLocaleString('de-DE');
     setLastBackupDate(dateStr);
     localStorage.setItem(BACKUP_DATE_KEY, dateStr);
   };
@@ -339,7 +339,6 @@ export function PromptMachineApp() {
     const after = currentContent.substring(end);
     
     let insertion = ".\n";
-    // Wenn es bereits mit einem Umbruch oder Punkt endet, nur einen weiteren Umbruch hinzufügen
     if (before.endsWith("\n") || before.endsWith(".")) {
       insertion = "\n";
     }
@@ -549,6 +548,32 @@ export function PromptMachineApp() {
             </DialogTrigger>
             <DialogContent className="max-w-md">
               <DialogHeader>
+                <div className="flex justify-between items-start mb-2">
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button variant="link" className="p-0 h-auto text-xs text-slate-400 hover:text-primary transition-colors">
+                        Tutorial/Credits
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-md">
+                      <DialogHeader>
+                        <DialogTitle>Tutorial & Credits</DialogTitle>
+                      </DialogHeader>
+                      <div className="space-y-4 py-4 text-sm leading-relaxed text-slate-600">
+                        <p>Diese App soll es vereinfachen Promts zu erstellen und nach deinen Bedürfnissen zu sortieren.</p>
+                        <div className="space-y-2">
+                          <p>Benenne die Tabs der erste Reihe z.B.:</p>
+                          <p className="font-bold text-primary px-3 py-1 bg-slate-100 rounded-md">Musik Apps Videos</p>
+                        </div>
+                        <p>und erstelle im nächsten Balken wieder Tabs und benenne sie z.B. nach den benutzen Programmen und die Tabs des nächsten Balken mit dem Namen deiner Projekte.</p>
+                        <div className="pt-6 border-t font-bold text-center text-slate-800">
+                          Diese App wurde erstellt von NOTRONEXUS
+                        </div>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                  <span className="text-[10px] text-slate-300 font-mono">v1.2.0</span>
+                </div>
                 <DialogTitle>App Einstellungen</DialogTitle>
                 <DialogDescription>
                   Verwalte deine Daten und das Aussehen der App.
@@ -575,8 +600,8 @@ export function PromptMachineApp() {
                 </div>
 
                 <div className="space-y-3">
-                  <Label className="flex items-center gap-2">
-                    <Download className="w-4 h-4" /> 
+                  <Label className="flex items-center gap-2 text-slate-500 font-medium">
+                    <Clock className="w-4 h-4" /> 
                     {lastBackupDate ? `Letztes Backup: ${lastBackupDate}` : "Noch keine Sicherung"}
                   </Label>
                   <div className="grid grid-cols-2 gap-2">
