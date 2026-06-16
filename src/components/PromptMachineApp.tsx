@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -265,7 +266,7 @@ export function PromptMachineApp() {
       const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
       recognitionRef.current = new SpeechRecognition();
       recognitionRef.current.continuous = true;
-      recognitionRef.current.interimResults = false; // Disable interim results to prevent duplicate appends
+      recognitionRef.current.interimResults = false;
       recognitionRef.current.lang = 'de-DE';
 
       recognitionRef.current.onresult = (event: any) => {
@@ -297,7 +298,6 @@ export function PromptMachineApp() {
       };
 
       recognitionRef.current.onend = () => {
-        // Automatically restart if isListening is still true (handles browser timeouts/silence)
         if (isListeningRef.current) {
           try {
             recognitionRef.current.start();
@@ -311,7 +311,6 @@ export function PromptMachineApp() {
         if (event.error === 'network') {
           console.error("Speech recognition network error");
         }
-        // Don't flip isListening here, let onend handle restart if needed
       };
     }
 
@@ -377,6 +376,25 @@ export function PromptMachineApp() {
         });
       };
       return updateRecursively(prev);
+    });
+  };
+
+  const handleDeleteTab = (id: string) => {
+    saveToHistory();
+    setHierarchy(prev => {
+      const removeRecursively = (nodes: TabNode[]): TabNode[] => {
+        return nodes
+          .filter(node => node.id !== id)
+          .map(node => ({
+            ...node,
+            children: removeRecursively(node.children)
+          }));
+      };
+      const newHierarchy = removeRecursively(prev);
+      if (newHierarchy.length === 0) {
+        return [createDefaultNode("Haupt-Tab")];
+      }
+      return newHierarchy;
     });
   };
 
@@ -478,7 +496,7 @@ export function PromptMachineApp() {
             variant={isRenameMode ? "default" : "outline"}
             size="icon"
             onClick={() => setIsRenameMode(!isRenameMode)}
-            title="Tabs umbenennen"
+            title="Tabs bearbeiten / Löschen"
             className={cn(isRenameMode && "bg-accent hover:bg-accent/90")}
           >
             <Pencil className="w-5 h-5" />
@@ -501,6 +519,7 @@ export function PromptMachineApp() {
               onAdd={() => handleAddTabAtLevel(index)}
               isRenameMode={isRenameMode}
               onRename={handleRenameTab}
+              onDelete={handleDeleteTab}
               setIsRenameMode={setIsRenameMode}
               saveToHistory={saveToHistory}
             />
@@ -536,7 +555,6 @@ export function PromptMachineApp() {
               </div>
               
               <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden min-h-[500px] flex flex-col relative group/editor">
-                {/* Floating Editor Actions - Top Right */}
                 <div className="absolute top-4 right-4 z-10 flex flex-col gap-2 opacity-70 group-hover/editor:opacity-100 transition-opacity">
                   <Button
                     variant="secondary"
@@ -562,7 +580,6 @@ export function PromptMachineApp() {
                   </Button>
                 </div>
 
-                {/* Mid-Right Control Group */}
                 <div className="absolute top-1/2 -translate-y-1/2 right-4 z-10 flex flex-col gap-4 opacity-80 group-hover/editor:opacity-100 transition-opacity">
                   <Button
                     variant="secondary"
@@ -710,6 +727,7 @@ interface TabRowProps {
   onAdd: () => void;
   isRenameMode: boolean;
   onRename: (id: string, name: string) => void;
+  onDelete: (id: string) => void;
   setIsRenameMode: (val: boolean) => void;
   saveToHistory: () => void;
 }
@@ -722,6 +740,7 @@ function TabRow({
   onAdd,
   isRenameMode,
   onRename,
+  onDelete,
   setIsRenameMode,
   saveToHistory,
 }: TabRowProps) {
@@ -781,21 +800,36 @@ function TabRow({
                   </span>
                 </div>
 
-                {isRenameMode && isActive ? (
-                  <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
-                    <input
-                      className="bg-white border border-accent rounded px-2 py-0.5 outline-none w-32 shadow-sm text-slate-900"
-                      value={tab.name}
-                      autoFocus
-                      onChange={(e) => onRename(tab.id, e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          saveToHistory();
-                          setIsRenameMode(false);
-                        }
-                      }}
-                    />
-                    <Check className="w-4 h-4 text-green-500" onClick={() => { saveToHistory(); setIsRenameMode(false); }} />
+                {isRenameMode ? (
+                  <div className="flex items-center gap-2" onClick={e => e.stopPropagation()}>
+                    {isActive ? (
+                      <input
+                        className="bg-white border border-accent rounded px-2 py-0.5 outline-none w-32 shadow-sm text-slate-900"
+                        value={tab.name}
+                        autoFocus
+                        onChange={(e) => onRename(tab.id, e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            saveToHistory();
+                            setIsRenameMode(false);
+                          }
+                        }}
+                      />
+                    ) : (
+                      <span className="max-w-[150px] truncate">{tab.name}</span>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 text-slate-400 hover:text-destructive p-0"
+                      onClick={() => onDelete(tab.id)}
+                      title="Tab löschen"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                    {isActive && (
+                      <Check className="w-4 h-4 text-green-500 cursor-pointer" onClick={() => { saveToHistory(); setIsRenameMode(false); }} />
+                    )}
                   </div>
                 ) : (
                   <span className="max-w-[150px] truncate">{tab.name}</span>
