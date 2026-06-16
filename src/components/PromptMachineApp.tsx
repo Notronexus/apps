@@ -504,7 +504,10 @@ export function PromptMachineApp() {
   const currentNode = findNodeByPath(activePath);
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 text-foreground">
+    <div className={cn(
+      "flex flex-col min-h-screen bg-slate-50 text-foreground transition-all duration-700",
+      isRenameMode && "grayscale"
+    )}>
       <header className="flex items-center justify-between px-6 py-4 bg-white border-b shadow-sm sticky top-0 z-50">
         <div className="flex items-center gap-2">
           <div className="bg-primary p-2 rounded-lg transition-colors">
