@@ -457,16 +457,7 @@ export function PromptMachineApp() {
               
               <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden min-h-[500px] flex flex-col relative group/editor">
                 {/* Floating Editor Actions */}
-                <div className="absolute top-4 right-4 flex gap-2 z-10 opacity-70 group-hover/editor:opacity-100 transition-opacity">
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    className="h-10 w-10 rounded-full shadow-md bg-white/90 backdrop-blur-sm border border-slate-200 hover:bg-slate-100"
-                    onClick={handlePasteFromClipboard}
-                    title="Aus Zwischenablage einfügen"
-                  >
-                    <ClipboardPaste className="w-5 h-5 text-slate-600" />
-                  </Button>
+                <div className="absolute top-4 right-4 z-10 opacity-70 group-hover/editor:opacity-100 transition-opacity">
                   <Button
                     variant="secondary"
                     size="icon"
@@ -478,8 +469,35 @@ export function PromptMachineApp() {
                   </Button>
                 </div>
 
+                {/* Paste Button (Middle Right) */}
+                <div className="absolute top-1/2 -translate-y-1/2 right-4 z-10 opacity-70 group-hover/editor:opacity-100 transition-opacity">
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="h-12 w-12 rounded-full shadow-lg bg-white border-2 border-slate-100 hover:bg-slate-50 hover:scale-110 transition-all"
+                    onClick={handlePasteFromClipboard}
+                    title="Aus Zwischenablage einfügen"
+                  >
+                    <ClipboardPaste className="w-6 h-6 text-slate-600" />
+                  </Button>
+                </div>
+
+                {/* Save Button (Bottom Right) */}
+                <div className="absolute bottom-4 right-4 z-10 opacity-70 group-hover/editor:opacity-100 transition-opacity">
+                  <Button
+                    variant="default"
+                    size="icon"
+                    className="h-12 w-12 rounded-full shadow-lg bg-primary hover:scale-110 transition-all flex items-center justify-center"
+                    onClick={handleSavePrompt}
+                    disabled={!currentNode.content.trim()}
+                    title="Prompt speichern & kopieren"
+                  >
+                    <Save className="w-6 h-6 text-white" />
+                  </Button>
+                </div>
+
                 <Textarea
-                  className="flex-1 w-full p-8 text-xl font-body resize-none border-none focus-visible:ring-0 bg-transparent placeholder:text-slate-300 leading-relaxed"
+                  className="flex-1 w-full p-8 pr-20 text-xl font-body resize-none border-none focus-visible:ring-0 bg-transparent placeholder:text-slate-300 leading-relaxed"
                   placeholder={`In "${currentNode.name}" schreiben...`}
                   value={currentNode.content}
                   onChange={(e) => updateNodeAtCurrentPath({ content: e.target.value })}
@@ -506,18 +524,10 @@ export function PromptMachineApp() {
                         variant="outline"
                         onClick={handleExpandPrompt}
                         disabled={isExpanding || !currentNode.content}
-                        className="flex items-center gap-2 border-accent text-accent hover:bg-accent/5"
+                        className="flex items-center gap-2 border-accent text-accent hover:bg-accent/5 rounded-full px-6"
                       >
                         <Sparkles className={cn("w-4 h-4", isExpanding && "animate-spin")} />
                         {isExpanding ? "KI arbeitet..." : "KI Erweitern"}
-                      </Button>
-                      <Button
-                        onClick={handleSavePrompt}
-                        disabled={!currentNode.content.trim()}
-                        className="flex items-center gap-2 bg-primary shadow-md hover:shadow-lg transition-all"
-                      >
-                        <Save className="w-4 h-4" />
-                        Prompt speichern
                       </Button>
                     </div>
                   </div>
