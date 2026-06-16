@@ -580,10 +580,10 @@ export function PromptMachineApp() {
                   </Label>
                   <div className="grid grid-cols-2 gap-2">
                     <Button variant="outline" onClick={handleExport} className="w-full">
-                      <Download className="w-4 h-4 mr-2" /> Backup machen
+                      <Download className="w-4 h-4 mr-2" /> Backup speichern
                     </Button>
                     <Button variant="outline" onClick={() => fileInputRef.current?.click()} className="w-full">
-                      <Upload className="w-4 h-4 mr-2" /> Importieren
+                      <Upload className="w-4 h-4 mr-2" /> Backup laden
                     </Button>
                     <input
                       type="file"
