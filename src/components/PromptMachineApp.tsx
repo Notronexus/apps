@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, Trash2, Check, ClipboardPaste, Mic, MicOff, Palette, CornerDownLeft } from "lucide-react";
+import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, Trash2, Check, ClipboardPaste, Mic, MicOff, Palette, CornerDownLeft, FileText, Folder } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { aiPromptExpander } from "@/ai/flows/ai-prompt-expander";
@@ -865,13 +865,19 @@ function TabRow({
                   level === 0 ? "h-[72px]" : "h-[64px]"
                 )}
               >
-                <div className="flex flex-col gap-0.5 items-center justify-center -ml-2">
-                  <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-primary text-white shadow-sm border border-white" title="Prompts">
-                    {promptCount}
-                  </span>
-                  <span className="flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-amber-600 text-white shadow-sm border border-white" title="Unter-Tabs">
-                    {subTabsCount}
-                  </span>
+                <div className="flex flex-col gap-1 items-center justify-center -ml-2 mr-1">
+                  <div className="relative flex items-center justify-center h-5 w-5" title={`${promptCount} Prompts`}>
+                    <FileText className="w-5 h-5 text-primary" strokeWidth={2.5} />
+                    <span className="absolute mt-0.5 text-[8px] font-bold text-primary">
+                      {promptCount}
+                    </span>
+                  </div>
+                  <div className="relative flex items-center justify-center h-5 w-5" title={`${subTabsCount} Unter-Tabs`}>
+                    <Folder className="w-5 h-5 text-amber-600" strokeWidth={2.5} />
+                    <span className="absolute mt-1 text-[8px] font-bold text-amber-600">
+                      {subTabsCount}
+                    </span>
+                  </div>
                 </div>
 
                 {isRenameMode ? (
