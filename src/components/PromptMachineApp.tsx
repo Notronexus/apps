@@ -528,8 +528,8 @@ export function PromptMachineApp() {
               <div className="grid gap-6">
                 {currentNode.prompts && currentNode.prompts.length > 0 ? (
                   currentNode.prompts.map((prompt) => (
-                    <Card key={prompt.id} className="p-6 hover:shadow-lg transition-all border-slate-200 bg-white group">
-                      <div className="flex justify-between items-center mb-4">
+                    <Card key={prompt.id} className="p-6 hover:shadow-lg transition-all border-slate-200 bg-white group overflow-hidden">
+                      <div className="flex justify-between items-center mb-4 gap-2 flex-wrap">
                         <div className="flex items-center gap-2 text-slate-400">
                           <Clock className="w-3 h-3" />
                           <span className="text-xs font-medium">
@@ -538,26 +538,26 @@ export function PromptMachineApp() {
                         </div>
                         <div className="flex gap-2">
                           <Button 
+                            variant="secondary" 
+                            size="icon" 
+                            onClick={() => handleLoadPrompt(prompt.text)}
+                            className="h-8 w-8 rounded-full shadow-sm hover:scale-110 transition-transform"
+                            title="Bearbeiten"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button 
                             variant="outline" 
                             size="sm" 
                             onClick={() => handleCopy(prompt.text)}
-                            className="h-8 px-3 text-accent border-accent hover:bg-accent hover:text-white"
+                            className="h-8 px-3 text-accent border-accent hover:bg-accent hover:text-white rounded-full transition-all"
                           >
                             <Copy className="w-3 h-3 mr-2" />
                             Kopieren
                           </Button>
-                          <Button 
-                            variant="secondary" 
-                            size="sm" 
-                            onClick={() => handleLoadPrompt(prompt.text)}
-                            className="h-8 px-3"
-                          >
-                            <Pencil className="w-3 h-3 mr-2" />
-                            Bearbeiten
-                          </Button>
                         </div>
                       </div>
-                      <p className="text-slate-700 whitespace-pre-wrap font-body text-lg leading-relaxed">
+                      <p className="text-slate-700 whitespace-pre-wrap font-body text-lg leading-relaxed break-words max-w-full">
                         {prompt.text}
                       </p>
                     </Card>
