@@ -152,7 +152,7 @@ export function PromptMachineApp() {
 
   const handleReset = () => {
     if (confirm("Möchtest du wirklich alle Daten löschen? Dies kann nicht rückgängig gemacht werden.")) {
-      saveToHistory();
+      setPastStates([]);
       const initial = [createDefaultNode("Haupt-Tab")];
       setHierarchy(initial);
       setActivePath([initial[0].id]);
@@ -192,7 +192,7 @@ export function PromptMachineApp() {
     return current;
   };
 
-  const updateNodeAtCurrentPath = (updates: Partial<TabNode>) => {
+  const updateNodeAtCurrentPath = useCallback((updates: Partial<TabNode>) => {
     setHierarchy(prev => {
       const newHierarchy = JSON.parse(JSON.stringify(prev));
       let list = newHierarchy;
@@ -208,7 +208,7 @@ export function PromptMachineApp() {
       }
       return newHierarchy;
     });
-  };
+  }, [activePath]);
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text).catch(() => {});
@@ -254,9 +254,8 @@ export function PromptMachineApp() {
   };
 
   const handleClearEditor = () => {
-    if (confirm("Möchtest du den Text im Editor wirklich löschen?")) {
-      updateNodeAtCurrentPath({ content: "" });
-    }
+    // Directly clear editor content
+    updateNodeAtCurrentPath({ content: "" });
   };
 
   const handleAddTabAtLevel = (levelIndex: number) => {
@@ -469,8 +468,8 @@ export function PromptMachineApp() {
                   </Button>
                 </div>
 
-                {/* Main Editor Controls (Stacked Middle Right) */}
-                <div className="absolute top-1/2 -translate-y-1/2 right-4 z-10 flex flex-col gap-3 opacity-70 group-hover/editor:opacity-100 transition-opacity">
+                {/* Vertical Control Stack (Mid Right) */}
+                <div className="absolute top-1/2 -translate-y-1/2 right-4 z-10 flex flex-col gap-4 opacity-70 group-hover/editor:opacity-100 transition-opacity">
                   <Button
                     variant="secondary"
                     size="icon"
@@ -484,12 +483,13 @@ export function PromptMachineApp() {
                   <Button
                     variant="default"
                     size="icon"
-                    className="h-12 w-12 rounded-full shadow-lg bg-primary hover:scale-110 transition-all flex items-center justify-center"
+                    className="h-12 w-12 rounded-full shadow-lg bg-primary hover:scale-110 transition-all flex items-center justify-center relative"
                     onClick={handleSavePrompt}
                     disabled={!currentNode.content.trim()}
                     title="Prompt speichern & kopieren"
                   >
-                    <Save className="w-6 h-6 text-white" />
+                    <Save className="w-5 h-5 text-white absolute -translate-x-1 -translate-y-1" />
+                    <Copy className="w-3 h-3 text-white absolute translate-x-2 translate-y-2 opacity-80" />
                   </Button>
                 </div>
 
