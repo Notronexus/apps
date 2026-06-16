@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef, useLayoutEffect } from "react";
-import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, Trash2, Check, ClipboardPaste, Mic, MicOff, Palette, CornerDownLeft, File, Folder } from "lucide-react";
+import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, Trash2, Check, ClipboardPaste, Mic, MicOff, Palette, CornerDownLeft, File, Folder, Keyboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { aiPromptExpander } from "@/ai/flows/ai-prompt-expander";
@@ -82,11 +82,8 @@ export function PromptMachineApp() {
     setHierarchy(previous);
   };
 
-  // Synchronize caret position and scroll view after text updates
   useLayoutEffect(() => {
-    // Only focus if not in rename mode to prevent focus stealing from tab inputs
-    if (!isRenameMode && textareaRef.current) {
-      // Ensure the caret is always visible without forcing keyboard unless active
+    if (!isRenameMode && textareaRef.current && isLoaded) {
       textareaRef.current.focus({ preventScroll: true });
       
       if (pendingSelectionRef.current) {
@@ -102,9 +99,8 @@ export function PromptMachineApp() {
         pendingSelectionRef.current = null;
       }
     }
-  }, [hierarchy, isRenameMode]);
+  }, [hierarchy, isRenameMode, isLoaded]);
 
-  // Initial focus and on path change to show caret
   useEffect(() => {
     if (isLoaded && !isRenameMode && textareaRef.current) {
       textareaRef.current.focus({ preventScroll: true });
@@ -164,7 +160,7 @@ export function PromptMachineApp() {
   useEffect(() => {
     if (isLoaded && activePath.length > 0) {
       localStorage.setItem(ACTIVE_PATH_KEY, JSON.stringify(activePath));
-      setIsKeyboardActive(false); // Reset keyboard state on tab change
+      setIsKeyboardActive(false); 
     }
   }, [activePath, isLoaded]);
 
@@ -780,6 +776,27 @@ export function PromptMachineApp() {
                     <Save className="w-5 h-5 text-white absolute -translate-x-1 -translate-y-1" />
                     <Copy className="w-3 h-3 text-white absolute translate-x-2 translate-y-2 opacity-80" />
                   </Button>
+
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className={cn(
+                      "h-12 w-12 rounded-full shadow-lg transition-all flex items-center justify-center",
+                      isKeyboardActive ? "bg-primary text-white" : "bg-white border-2 border-slate-100 text-slate-600 hover:bg-slate-50"
+                    )}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const nextState = !isKeyboardActive;
+                      setIsKeyboardActive(nextState);
+                      if (nextState && textareaRef.current) {
+                        textareaRef.current.focus();
+                      }
+                    }}
+                    title="Tastatur öffnen/schließen"
+                  >
+                    <Keyboard className="w-6 h-6" />
+                  </Button>
                 </div>
 
                 <Textarea
@@ -788,7 +805,6 @@ export function PromptMachineApp() {
                   placeholder={`In "${currentNode.name}" schreiben...`}
                   value={currentNode.content}
                   inputMode={isKeyboardActive ? "text" : "none"}
-                  onClick={() => setIsKeyboardActive(true)}
                   disabled={isRenameMode}
                   onChange={(e) => {
                     const target = e.target as HTMLTextAreaElement;
