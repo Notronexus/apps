@@ -176,6 +176,27 @@ export function PromptMachineApp() {
     reader.readAsText(file);
   };
 
+  const findNodeByPath = useCallback((path: string[]): TabNode | null => {
+    let list = hierarchy;
+    let current: TabNode | null = null;
+    for (const id of path) {
+      current = list.find((node) => node.id === id) || null;
+      if (!current) return null;
+      list = current.children;
+    }
+    return current;
+  }, [hierarchy]);
+
+  const handleTabClick = (path: string[]) => {
+    const node = findNodeByPath(path);
+    if (node && node.children && node.children.length > 0) {
+      // Wenn Kinder vorhanden sind, automatisch das erste Kind auswählen, um den nächsten Balken anzuzeigen
+      setActivePath([...path, node.children[0].id]);
+    } else {
+      setActivePath(path);
+    }
+  };
+
   useEffect(() => {
     if (!isLoaded || hierarchy.length === 0) return;
 
@@ -195,17 +216,6 @@ export function PromptMachineApp() {
       }
     }
   }, [hierarchy, isLoaded, activePath]);
-
-  const findNodeByPath = (path: string[]): TabNode | null => {
-    let list = hierarchy;
-    let current: TabNode | null = null;
-    for (const id of path) {
-      current = list.find((node) => node.id === id) || null;
-      if (!current) return null;
-      list = current.children;
-    }
-    return current;
-  };
 
   const updateNodeAtCurrentPath = useCallback((updates: Partial<TabNode>) => {
     setHierarchy(prev => {
@@ -647,7 +657,7 @@ export function PromptMachineApp() {
               level={index}
               hierarchy={hierarchy}
               activePath={activePath}
-              setActivePath={setActivePath}
+              onTabClick={handleTabClick}
               onAdd={() => handleAddTabAtLevel(index)}
               onAddChild={handleAddChild}
               isRenameMode={isRenameMode}
@@ -867,7 +877,7 @@ interface TabRowProps {
   level: number;
   hierarchy: TabNode[];
   activePath: string[];
-  setActivePath: React.Dispatch<React.SetStateAction<string[]>>;
+  onTabClick: (path: string[]) => void;
   onAdd: () => void;
   onAddChild: (parentId: string, pathUntilParent: string[]) => void;
   isRenameMode: boolean;
@@ -881,7 +891,7 @@ function TabRow({
   level,
   hierarchy,
   activePath,
-  setActivePath,
+  onTabClick,
   onAdd,
   onAddChild,
   isRenameMode,
@@ -928,7 +938,7 @@ function TabRow({
           return (
             <div key={tab.id} className="relative flex items-center shrink-0 group/tab">
               <div
-                onClick={() => setActivePath(fullPath)}
+                onClick={() => onTabClick(fullPath)}
                 className={cn(
                   "flex items-center gap-3 px-6 transition-all duration-700 border-b-2 font-medium text-sm select-none cursor-pointer",
                   isActive
