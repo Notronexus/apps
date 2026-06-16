@@ -151,12 +151,14 @@ export function PromptMachineApp() {
   };
 
   const handleReset = () => {
-    if (confirm("Möchtest du wirklich alle Daten löschen? Dies kann nicht rückgängig gemacht werden.")) {
+    if (confirm("Möchtest du die App wirklich zurücksetzen? Alle erstellten Daten werden entfernt und nur die Standard-Installation bleibt übrig.")) {
       setPastStates([]);
       const initial = [createDefaultNode("Haupt-Tab")];
       setHierarchy(initial);
       setActivePath([initial[0].id]);
       localStorage.removeItem(STORAGE_KEY);
+      // Optional: Theme auch zurücksetzen?
+      // handleThemeChange(THEMES[0].hsl);
     }
   };
 
@@ -243,18 +245,17 @@ export function PromptMachineApp() {
     try {
       const text = await navigator.clipboard.readText();
       if (text) {
-        const currentNode = findNodeByPath(activePath);
-        if (currentNode) {
-          updateNodeAtCurrentPath({ content: currentNode.content + text });
+        const node = findNodeByPath(activePath);
+        if (node) {
+          updateNodeAtCurrentPath({ content: node.content + text });
         }
       }
     } catch (err) {
-      // Clipboard access might be denied
+      // Permission denied
     }
   };
 
   const handleClearEditor = () => {
-    // Directly clear editor content
     updateNodeAtCurrentPath({ content: "" });
   };
 
@@ -301,7 +302,7 @@ export function PromptMachineApp() {
       const expanded = await aiPromptExpander({ briefPromptIdea: currentNode.content });
       updateNodeAtCurrentPath({ content: expanded });
     } catch (error) {
-      // Failed
+      // Error
     } finally {
       setIsExpanding(false);
     }
@@ -326,7 +327,7 @@ export function PromptMachineApp() {
             size="icon"
             onClick={handleUndo}
             disabled={pastStates.length === 0}
-            title="Letzte Aktion rückgängig machen"
+            title="Letzte Aktion rückgängig machen (Retour)"
             className="text-slate-500 hover:text-primary transition-colors"
           >
             <Undo2 className="w-5 h-5" />
@@ -386,7 +387,7 @@ export function PromptMachineApp() {
 
                 <div className="pt-4 border-t">
                   <Button variant="destructive" onClick={handleReset} className="w-full">
-                    <RefreshCw className="w-4 h-4 mr-2" /> Alles Zurücksetzen
+                    <RefreshCw className="w-4 h-4 mr-2" /> Auf Werkseinstellungen zurücksetzen
                   </Button>
                 </div>
               </div>
@@ -455,21 +456,21 @@ export function PromptMachineApp() {
               </div>
               
               <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden min-h-[500px] flex flex-col relative group/editor">
-                {/* Floating Editor Actions (Top Right) */}
+                {/* Floating Editor Actions */}
                 <div className="absolute top-4 right-4 z-10 opacity-70 group-hover/editor:opacity-100 transition-opacity">
                   <Button
                     variant="secondary"
                     size="icon"
                     className="h-10 w-10 rounded-full shadow-md bg-white/90 backdrop-blur-sm border border-slate-200 text-destructive hover:bg-destructive/10"
                     onClick={handleClearEditor}
-                    title="Text löschen"
+                    title="Editor leeren"
                   >
                     <Trash2 className="w-5 h-5" />
                   </Button>
                 </div>
 
-                {/* Vertical Control Stack (Mid Right) */}
-                <div className="absolute top-1/2 -translate-y-1/2 right-4 z-10 flex flex-col gap-4 opacity-70 group-hover/editor:opacity-100 transition-opacity">
+                {/* Mid-Right Control Group */}
+                <div className="absolute top-1/2 -translate-y-1/2 right-4 z-10 flex flex-col gap-4 opacity-80 group-hover/editor:opacity-100 transition-opacity">
                   <Button
                     variant="secondary"
                     size="icon"
@@ -486,7 +487,7 @@ export function PromptMachineApp() {
                     className="h-12 w-12 rounded-full shadow-lg bg-primary hover:scale-110 transition-all flex items-center justify-center relative"
                     onClick={handleSavePrompt}
                     disabled={!currentNode.content.trim()}
-                    title="Prompt speichern & kopieren"
+                    title="Speichern & Kopieren"
                   >
                     <Save className="w-5 h-5 text-white absolute -translate-x-1 -translate-y-1" />
                     <Copy className="w-3 h-3 text-white absolute translate-x-2 translate-y-2 opacity-80" />
