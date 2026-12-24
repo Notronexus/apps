@@ -5,8 +5,7 @@
 - Hierarchical Prompt Organization: Users can create a multi-level, nested tab structure to categorize and organize their prompts efficiently.
 - Dynamic Tab Management: Users can easily add new tabs at any level of the hierarchy and rename existing tabs to customize their prompt categories.
 - Prompt Content Editor: Within the lowest-level tabs, users have a dedicated text area to write, edit, and store their prompt texts.
-- Local Prompt Persistence: Automatically saves the entire hierarchical tab structure and all prompt content to the user's local browser storage, ensuring data is retained across sessions.
-- AI Prompt Expansion Tool: A generative AI tool that takes a user's brief prompt idea and suggests keywords, variations, or expands on it to create more detailed and effective prompts.
+- Local Prompt Persistence: Automatically saves the entire hierarchical tab structure and all prompt content to the user's local browser storage, ensuring data is retained across sessions. Backups can be exported and imported as JSON files.
 
 ## Style Guidelines:
 

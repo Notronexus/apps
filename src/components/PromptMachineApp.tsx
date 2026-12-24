@@ -30,10 +30,53 @@ interface TabNode {
   prompts: PromptEntry[];
 }
 
+// WICHTIG: Diesen Namen nie ändern, sonst sieht die App für bestehende Nutzer leer aus.
+// Ältere Versionen (promptmachine-v1 … v17) werden beim Start automatisch übernommen.
 const STORAGE_KEY = "promptmachine-v18";
+const LEGACY_STORAGE_KEY_PATTERN = /^promptmachine-v(\d+)$/;
 const THEME_KEY = "promptmachine-theme";
 const ACTIVE_PATH_KEY = "promptmachine-active-path";
 const BACKUP_DATE_KEY = "promptmachine-last-backup";
+const BACKUP_TS_KEY = "promptmachine-last-backup-ts";
+const BACKUP_REMINDER_DAYS = 14;
+
+// Holt die Daten aus dem festen Speicher-Namen oder, falls leer, aus der neuesten Altversion.
+const loadStoredHierarchy = (): string | null => {
+  const current = localStorage.getItem(STORAGE_KEY);
+  if (current) return current;
+  let best: { version: number; key: string } | null = null;
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    const match = key?.match(LEGACY_STORAGE_KEY_PATTERN);
+    if (key && match && key !== STORAGE_KEY) {
+      const version = Number(match[1]);
+      if (!best || version > best.version) best = { version, key };
+    }
+  }
+  return best ? localStorage.getItem(best.key) : null;
+};
+
+// Prüft, ob eine Backup-Datei wirklich eine Promptmachine-Tab-Struktur enthält.
+const isValidHierarchy = (value: unknown): value is TabNode[] => {
+  const isNode = (node: any): boolean =>
+    node && typeof node === "object" &&
+    typeof node.id === "string" && typeof node.name === "string" &&
+    Array.isArray(node.children) && node.children.every(isNode);
+  return Array.isArray(value) && value.length > 0 && value.every(isNode);
+};
+
+// Ergänzt fehlende Felder, damit auch ältere Backups sauber laufen.
+const normalizeHierarchy = (nodes: TabNode[]): TabNode[] =>
+  nodes.map((node) => ({
+    id: node.id,
+    name: node.name,
+    content: typeof node.content === "string" ? node.content : "",
+    prompts: Array.isArray(node.prompts) ? node.prompts : [],
+    children: normalizeHierarchy(node.children),
+  }));
+
+const hasAnyContent = (nodes: TabNode[]): boolean =>
+  nodes.some((node) => node.content.trim() !== "" || node.prompts.length > 0 || hasAnyContent(node.children));
 
 const THEMES = [
   { name: "Standard Blau", hsl: "219 64% 52%" },
@@ -62,7 +105,9 @@ export function PromptMachineApp() {
   const [isListening, setIsListening] = useState(false);
   const [lastBackupDate, setLastBackupDate] = useState<string | null>(null);
   const [isKeyboardActive, setIsKeyboardActive] = useState(false);
-  
+  const [lastBackupTs, setLastBackupTs] = useState<number | null>(null);
+  const [isBackupReminderDismissed, setIsBackupReminderDismissed] = useState(false);
+
   const recognitionRef = useRef<any>(null);
   const isListeningRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -106,11 +151,17 @@ export function PromptMachineApp() {
   }, [activePath, isLoaded, isRenameMode]);
 
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    // Den Browser bitten, die Daten nie automatisch aufzuräumen.
+    // Bei installierten Apps auf Android gewährt Chrome das in der Regel automatisch.
+    navigator.storage?.persist?.().catch(() => {});
+
+    const saved = loadStoredHierarchy();
     const savedTheme = localStorage.getItem(THEME_KEY);
     const savedPath = localStorage.getItem(ACTIVE_PATH_KEY);
     const savedBackup = localStorage.getItem(BACKUP_DATE_KEY);
-    
+    const savedBackupTs = Number(localStorage.getItem(BACKUP_TS_KEY));
+    if (savedBackupTs > 0) setLastBackupTs(savedBackupTs);
+
     if (savedTheme) {
       setCurrentTheme(savedTheme);
       document.documentElement.style.setProperty('--primary', savedTheme);
@@ -123,7 +174,9 @@ export function PromptMachineApp() {
 
     if (saved) {
       try {
-        const parsed = JSON.parse(saved);
+        const raw = JSON.parse(saved);
+        if (!isValidHierarchy(raw)) throw new Error("Ungültige Daten");
+        const parsed = normalizeHierarchy(raw);
         setHierarchy(parsed);
         
         if (savedPath) {
@@ -178,29 +231,51 @@ export function PromptMachineApp() {
     a.href = url;
     a.download = `promptmachine-backup-${new Date().toISOString().split('T')[0]}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    // Erst später freigeben, sonst bricht der Download auf manchen Android-Geräten ab.
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
     
-    const dateStr = new Date().toLocaleString('de-DE');
+    const now = Date.now();
+    const dateStr = new Date(now).toLocaleString('de-DE');
     setLastBackupDate(dateStr);
+    setLastBackupTs(now);
     localStorage.setItem(BACKUP_DATE_KEY, dateStr);
+    localStorage.setItem(BACKUP_TS_KEY, String(now));
   };
 
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
         const json = JSON.parse(event.target?.result as string);
+        if (!isValidHierarchy(json)) {
+          alert("Diese Datei ist kein Promptmachine-Backup.");
+          return;
+        }
+        if (hasAnyContent(hierarchy) && !confirm("Backup laden? Die aktuellen Tabs werden dadurch ersetzt (mit „Rückgängig“ wiederherstellbar).")) {
+          return;
+        }
+        const imported = normalizeHierarchy(json);
         saveToHistory();
-        setHierarchy(json);
-        if (json.length > 0) setActivePath([json[0].id]);
+        setHierarchy(imported);
+        setActivePath([imported[0].id]);
       } catch (error) {
         alert("Fehler beim Importieren der Datei.");
+      } finally {
+        // Erlaubt, dieselbe Datei später noch einmal zu laden.
+        input.value = "";
       }
     };
     reader.readAsText(file);
   };
+
+  const isBackupDue =
+    isLoaded &&
+    !isBackupReminderDismissed &&
+    hasAnyContent(hierarchy) &&
+    (lastBackupTs === null || Date.now() - lastBackupTs > BACKUP_REMINDER_DAYS * 24 * 60 * 60 * 1000);
 
   const findNodeByPath = useCallback((path: string[]): TabNode | null => {
     let list = hierarchy;
@@ -586,7 +661,7 @@ export function PromptMachineApp() {
                       </div>
                     </DialogContent>
                   </Dialog>
-                  <span className="text-[10px] text-slate-300 font-mono">v1.2.0</span>
+                  <span className="text-[10px] text-slate-300 font-mono">v1.3.0</span>
                 </div>
                 <DialogTitle>App Einstellungen</DialogTitle>
                 <DialogDescription>
@@ -629,7 +704,7 @@ export function PromptMachineApp() {
                       type="file"
                       ref={fileInputRef}
                       className="hidden"
-                      accept=".json"
+                      accept="application/json,.json,text/plain"
                       onChange={handleImport}
                     />
                   </div>
@@ -649,6 +724,25 @@ export function PromptMachineApp() {
           </Button>
         </div>
       </header>
+
+      {isBackupDue && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3 bg-amber-50 border-b border-amber-200 text-sm text-amber-900">
+          <span className="flex items-center gap-2">
+            <Save className="w-4 h-4 flex-shrink-0" />
+            {lastBackupTs === null
+              ? "Du hast noch kein Backup gemacht. Deine Daten liegen nur auf diesem Gerät."
+              : `Dein letztes Backup ist älter als ${BACKUP_REMINDER_DAYS} Tage.`}
+          </span>
+          <div className="flex gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setIsBackupReminderDismissed(true)} className="text-amber-900 hover:bg-amber-100">
+              Später
+            </Button>
+            <Button size="sm" onClick={handleExport} className="bg-amber-600 hover:bg-amber-700 text-white">
+              <Download className="w-4 h-4 mr-1" /> Backup speichern
+            </Button>
+          </div>
+        </div>
+      )}
 
       <nav className={cn(
         "bg-white sticky top-[73px] z-40 transition-all duration-300 shadow-sm border-b",
