@@ -4,13 +4,17 @@ import type {NextConfig} from 'next';
 // https://notronexus.github.io/apps/promptmachine/web/
 // Beim Entwickeln (npm run dev) läuft die App weiter unter http://localhost:9002/
 const isProd = process.env.NODE_ENV === 'production';
+const basePath = isProd ? '/apps/promptmachine/web' : '';
 
 const nextConfig: NextConfig = {
   output: 'export',
-  basePath: isProd ? '/apps/promptmachine/web' : '',
+  basePath,
+  env: {
+    NEXT_PUBLIC_BASE_PATH: basePath,
+  },
   trailingSlash: true,
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   eslint: {
     ignoreDuringBuilds: true,
