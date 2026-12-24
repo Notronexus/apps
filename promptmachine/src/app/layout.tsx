@@ -1,9 +1,27 @@
-import type {Metadata} from 'next';
+import type {Metadata, Viewport} from 'next';
+import {Inter, Space_Grotesk} from 'next/font/google';
+import {ServiceWorkerRegistration} from '@/components/ServiceWorkerRegistration';
 import './globals.css';
+
+// Die Schriften werden beim Bauen heruntergeladen und mit der App ausgeliefert,
+// damit sie auch offline funktionieren und keine Anfrage an Google geht.
+const inter = Inter({subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-inter'});
+const spaceGrotesk = Space_Grotesk({subsets: ['latin'], weight: ['500', '700'], variable: '--font-space-grotesk'});
+
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 
 export const metadata: Metadata = {
   title: 'Promptmachine',
-  description: 'Hierarchical Prompt Management Tool',
+  description: 'Prompts in verschachtelten Tabs sammeln und ordnen. Alle Daten bleiben auf deinem Gerät.',
+  manifest: `${basePath}/manifest.webmanifest`,
+  icons: {
+    icon: `${basePath}/icon-192.png`,
+    apple: `${basePath}/icon-192.png`,
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#386ED1',
 };
 
 export default function RootLayout({
@@ -12,13 +30,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
-      </head>
-      <body className="font-body antialiased">{children}</body>
+    <html lang="de" className={`${inter.variable} ${spaceGrotesk.variable}`}>
+      <body className="font-body antialiased">
+        {children}
+        <ServiceWorkerRegistration />
+      </body>
     </html>
   );
 }
