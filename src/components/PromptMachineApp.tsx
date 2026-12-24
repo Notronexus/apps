@@ -4,7 +4,6 @@ import React, { useState, useEffect, useCallback, useRef, useLayoutEffect } from
 import { Pencil, Plus, Sparkles, Save, Clock, ChevronRight, ChevronUp, ChevronDown, Copy, Undo2, Settings, Download, Upload, Trash2, Check, ClipboardPaste, Mic, MicOff, Palette, CornerDownLeft, File, Folder, Keyboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { aiPromptExpander } from "@/ai/flows/ai-prompt-expander";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import {
@@ -57,7 +56,6 @@ export function PromptMachineApp() {
   const [pastStates, setPastStates] = useState<TabNode[][]>([]);
   const [activePath, setActivePath] = useState<string[]>([]);
   const [isRenameMode, setIsRenameMode] = useState(false);
-  const [isExpanding, setIsExpanding] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [isNavCollapsed, setIsNavCollapsed] = useState(false);
   const [currentTheme, setCurrentTheme] = useState(THEMES[0].hsl);
@@ -528,20 +526,6 @@ export function PromptMachineApp() {
     });
   };
 
-  const handleExpandPrompt = async () => {
-    const currentNode = findNodeByPath(activePath);
-    if (!currentNode || !currentNode.content.trim()) return;
-    setIsExpanding(true);
-    try {
-      const expanded = await aiPromptExpander({ briefPromptIdea: currentNode.content });
-      updateNodeAtCurrentPath({ content: expanded });
-      pendingSelectionRef.current = { start: expanded.length, end: expanded.length };
-    } catch (error) {
-    } finally {
-      setIsExpanding(false);
-    }
-  };
-
   const currentNode = findNodeByPath(activePath);
 
   return (
@@ -833,19 +817,6 @@ export function PromptMachineApp() {
                           </React.Fragment>
                         );
                       })}
-                    </div>
-
-                    <div className="flex gap-3 flex-shrink-0 ml-auto">
-                      <Button
-                        variant="outline"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={handleExpandPrompt}
-                        disabled={isExpanding || !currentNode.content || isRenameMode}
-                        className="flex items-center gap-2 border-accent text-accent hover:bg-accent/5 rounded-full px-6"
-                      >
-                        <Sparkles className={cn("w-4 h-4", isExpanding && "animate-spin")} />
-                        {isExpanding ? "KI arbeitet..." : "KI Erweitern"}
-                      </Button>
                     </div>
                   </div>
                 </div>
