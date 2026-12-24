@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foto zu Text</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#111111">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+body{font-family:system-ui,sans-serif;margin:0 auto;padding:14px;background:#111;color:#eee;max-width:700px}
+h1{font-size:20px;margin:0 0 10px}
+button{background:#2b6cb0;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:16px}
+button.sec{background:#333}
+button:disabled{opacity:.4}
+select,input[type=file]{font-size:16px;padding:6px;background:#222;color:#eee;border:1px solid #444;border-radius:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}
+#chooser[hidden]{display:none}
+#camBox[hidden]{display:none}
+#vid{width:100%;max-height:60vh;background:#000;border-radius:8px;display:block}
+#wrap{display:none;width:78%;margin:8px auto;overflow:auto;position:relative}
+canvas{width:100%;height:auto;display:block;border-radius:6px;touch-action:none;background:#000}
+#hint{font-size:14px;color:#aaa;margin:6px 0}
+#status{font-size:14px;color:#aaa;min-height:0;margin:0;word-break:break-word}
+textarea{resize:vertical;width:100%;min-height:200px;box-sizing:border-box;background:#1a1a1a;color:#eee;border:1px solid #444;border-radius:8px;padding:10px;font-size:15px}
+#down{width:46px;height:46px;border-radius:50%;padding:0;font-size:22px;font-weight:bold;background:#fff;color:#111;display:none;align-items:center;justify-content:center;flex:0 0 auto}
+.head{display:flex;align-items:center;gap:8px}
+.head > div{flex:1}
+.bottom{display:grid;grid-template-columns:1fr 1fr 92px;gap:8px;margin:10px 0}
+.bottom button{font-size:15px;padding:10px 8px;width:100%}
+#trash{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;grid-column:3;grid-row:1 / span 2;width:92px;min-height:92px;height:auto;align-self:stretch;padding:0;background:#c62828;font-size:36px;margin:0}
+#trash small{font-size:13px}
+</style>
+</head>
+<body>
+<div class="head">
+  <div>
+    <h1>Foto/Screenshot zu Text</h1>
+    <input type="file" id="file" accept="image/*" hidden>
+    <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+  </div>
+  <button id="down" aria-label="Nach unten springen">↓</button>
+</div>
+<div id="wrap"><canvas id="cv"></canvas></div>
+<div class="row">
+  <select id="lang">
+    <option value="deu+eng">Deutsch + Englisch</option>
+    <option value="deu">Deutsch</option>
+    <option value="eng">Englisch</option>
+  </select>
+  <button id="run" disabled>Text erkennen</button>
+  <button id="clear" class="sec" disabled>Markierung aufheben</button>
+  <button id="newimg" class="sec">Neues Bild</button>
+</div>
+<div id="camBox" hidden>
+  <video id="vid" autoplay playsinline muted></video>
+  <div class="row">
+    <button id="camShot">Foto aufnehmen</button>
+    <button id="camCancel" class="sec">Abbrechen</button>
+  </div>
+</div>
+<div id="chooser" class="row" hidden>
+  <button id="pickBtn" class="sec">Datei auswählen</button>
+  <button id="camBtn" class="sec">Kamera öffnen</button>
+</div>
+<div id="status"></div>
+<textarea id="out" placeholder="Erkannter Text erscheint hier"></textarea>
+<div class="bottom">
+  <button id="copy" class="sec">Kopieren</button>
+  <button id="joinLines" class="sec">Zeilenumbrüche entfernen</button>
+  <button id="openUrl" class="sec">URL suchen</button>
+  <button id="noSpaces" class="sec">Leerzeichen entfernen</button>
+  <button id="trash" aria-label="Text löschen"><span>🗑</span><small>Text löschen</small></button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('cv');
+const wrap = $('wrap');
+const ctx = cv.getContext('2d');
+let img = null;   // Originalbild, nur zum Zeichnen und Zuschneiden
+let sel = null;   // gewählter Bereich in Bild-Pixeln
+let drag = null;  // Startpunkt beim Ziehen mit einem Finger
+
+// Zoom-Zustand
+const MINZ = 1, MAXZ = 6;
+const DEADZONE = 0.004;  // Abstandsschwankungen unter 0.4 % werden ignoriert
+let zoom = 1;
+let baseW = 0;           // Anzeigebreite bei Zoom 1 (CSS px)
+const pointers = new Map();
+let pinchD = 0;          // Fingerabstand beim letzten Schritt
+let lastMid = { x: 0, y: 0 }; // Mittelpunkt beim letzten Schritt
+
+function redraw(preview) {
+  if (!img) return;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(img, 0, 0);
+  const r = preview || sel;
+  if (r) {
+    ctx.fillStyle = 'rgba(43,108,176,0.25)';
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.lineWidth = Math.max(2, cv.width / 300);
+    ctx.strokeStyle = '#4da3ff';
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    if (!preview && sel) {
+      const k = scaleK();
+      const hp = handlePoints(sel);
+      const lw = Math.max(2, cv.width / 300);   // gleich dick wie die Markierungslinie
+      const W = 14 * k, D = 12 * k;
+      // [tangente x, tangente y, nach innen x, nach innen y]
+      const dirs = { t: [1, 0, 0, 1], b: [1, 0, 0, -1], l: [0, 1, 1, 0], r: [0, 1, -1, 0] };
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = lw;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const key of ['t', 'b', 'l', 'r']) {
+        const c = hp[key];
+        const [tx, ty, ix, iy] = dirs[key];
+        // V mit Spitze nach innen, Schenkel liegen auf der Kante
+        ctx.beginPath();
+        ctx.moveTo(c.x - tx * W, c.y - ty * W);
+        ctx.lineTo(c.x + ix * D, c.y + iy * D);
+        ctx.lineTo(c.x + tx * W, c.y + ty * W);
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+function pos(e) {
+  const b = cv.getBoundingClientRect();
+  return {
+    x: (e.clientX - b.left) * cv.width / b.width,
+    y: (e.clientY - b.top) * cv.height / b.height
+  };
+}
+function rectFrom(a, b) {
+  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+}
+function pinchDist() {
+  const [a, b] = [...pointers.values()];
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+function pinchMid() {
+  const [a, b] = [...pointers.values()];
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+// mOld = Mittelpunkt des letzten Schritts, mNew = aktueller Mittelpunkt.
+// Der Bildpunkt unter mOld wird unter mNew gelegt: Zoom und Verschieben wirken zusammen.
+function setZoom(nz, mOld, mNew) {
+  nz = Math.max(MINZ, Math.min(MAXZ, nz));
+  const wr = wrap.getBoundingClientRect();
+  const ox = mOld.x - wr.left, oy = mOld.y - wr.top;
+  const nx = mNew.x - wr.left, ny = mNew.y - wr.top;
+  const px = (wrap.scrollLeft + ox) / zoom;
+  const py = (wrap.scrollTop + oy) / zoom;
+  zoom = nz;
+  cv.style.width = (baseW * zoom) + 'px';
+  wrap.style.height = '70vh';
+  wrap.scrollLeft = px * zoom - nx;
+  wrap.scrollTop = py * zoom - ny;
+}
+
+function resetView() {
+  zoom = 1;
+  cv.style.width = '100%';
+  wrap.style.height = 'auto';
+  wrap.scrollLeft = 0;
+  wrap.scrollTop = 0;
+  pinchD = 0;
+}
+
+// Griffe an den Seitenmitten der Markierung: Ziehen verschiebt die jeweilige Kante parallel
+let handle = null;   // 't', 'b', 'l', 'r' oder null
+let edges = null;    // Kanten {l, r, t, b} in Bildpixeln während des Ziehens
+
+function edgesOf(r) { return { l: r.x, r: r.x + r.w, t: r.y, b: r.y + r.h }; }
+function scaleK() { return cv.width / cv.getBoundingClientRect().width; }
+function handlePoints(r) {
+  return {
+    t: { x: r.x + r.w / 2, y: r.y },
+    b: { x: r.x + r.w / 2, y: r.y + r.h },
+    l: { x: r.x, y: r.y + r.h / 2 },
+    r: { x: r.x + r.w, y: r.y + r.h / 2 }
+  };
+}
+function hitHandle(p) {
+  if (!sel) return null;
+  const tol = 30 * scaleK();
+  const hp = handlePoints(sel);
+  for (const k of ['t', 'b', 'l', 'r']) {
+    if (Math.hypot(p.x - hp[k].x, p.y - hp[k].y) <= tol) return k;
+  }
+  return null;
+}
+function moveHandle(p) {
+  const e2 = { ...edges };
+  if (handle === 'l') e2.l = p.x;
+  else if (handle === 'r') e2.r = p.x;
+  else if (handle === 't') e2.t = p.y;
+  else e2.b = p.y;
+  const w = Math.abs(e2.r - e2.l), h = Math.abs(e2.b - e2.t);
+  if (w < 10 || h < 10) return;   // zu klein: letzte gültige Form behalten
+  edges = e2;
+  sel = { x: Math.min(e2.l, e2.r), y: Math.min(e2.t, e2.b), w, h };
+  redraw();
+}
+
+cv.addEventListener('pointerdown', e => {
+  if (!img) return;
+  cv.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) {
+    const p = pos(e);
+    const h = hitHandle(p);
+    if (h) { handle = h; edges = edgesOf(sel); drag = null; }   // Griff ziehen
+    else { handle = null; drag = p; }                           // neue Markierung
+  } else if (pointers.size === 2) {
+    drag = null;                         // zwei Finger: zoomen/verschieben
+    handle = null;
+    redraw();
+    pinchD = pinchDist();
+    lastMid = pinchMid();
+  }
+});
+
+cv.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) {
+    const d = pinchDist();
+    let r = (pinchD > 0 && d > 0) ? d / pinchD : 1;
+    if (Math.abs(r - 1) < DEADZONE) r = 1;
+    const cur = pinchMid();
+    setZoom(zoom * r, lastMid, cur);
+    lastMid = cur;
+    pinchD = d;
+    return;
+  }
+  if (handle) { moveHandle(pos(e)); return; }
+  if (drag) redraw(rectFrom(drag, pos(e)));
+});
+
+function endPointer(e) {
+  const hadTwo = pointers.size >= 2;
+  pointers.delete(e.pointerId);
+  if (handle && !hadTwo) {
+    handle = null;
+    redraw();
+    $('status').textContent = 'Bereich angepasst.';
+  } else if (drag && !hadTwo) {
+    const r = rectFrom(drag, pos(e));
+    drag = null;
+    sel = (r.w > 10 && r.h > 10) ? r : null;
+    $('clear').disabled = !sel;
+    redraw();
+    $('status').textContent = sel ? 'Bereich gewählt.' : 'Keine gültige Auswahl, ganzes Bild wird erkannt.';
+  }
+  if (pointers.size < 2) pinchD = 0;
+  if (pointers.size === 0) { drag = null; handle = null; }
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', e => {
+  pointers.delete(e.pointerId);
+  drag = null;
+  pinchD = 0;
+  redraw();
+});
+
+// Sprung-Button: zeigt immer in die Richtung, in die er springt
+function maxScroll() {
+  return document.documentElement.scrollHeight - window.innerHeight;
+}
+function atTop() {
+  return window.scrollY < maxScroll() / 2;
+}
+// Pfeil oben rechts nur zeigen, wenn ein Bild geladen ist und die Seite scrollbar ist
+function updateJump() {
+  $('down').style.display = (img && maxScroll() > 20) ? 'flex' : 'none';
+}
+function jumpToBottom() {
+  window.scrollTo(0, document.documentElement.scrollHeight);
+  updateJump();
+}
+window.addEventListener('scroll', updateJump, { passive: true });
+
+window.addEventListener('resize', () => {
+  baseW = wrap.clientWidth;
+  if (zoom > 1) cv.style.width = (baseW * zoom) + 'px';
+  updateJump();
+});
+
+function loadFile(f) {
+  if (!f) return;
+  const im = new Image();
+  im.onload = () => {
+    img = im;
+    cv.width = im.naturalWidth;
+    cv.height = im.naturalHeight;
+    sel = null;
+    resetView();
+    $('clear').disabled = true;
+    wrap.style.display = 'block';
+    $('run').disabled = false;
+    $('status').textContent = '';
+    baseW = wrap.clientWidth;
+    redraw();
+    URL.revokeObjectURL(im.src);
+    // Ansicht so weit nach unten scrollen, dass Dateiauswahl und Dateiname oben verschwinden
+    requestAnimationFrame(() => {
+      window.scrollTo(0, wrap.getBoundingClientRect().top + window.scrollY - 8);
+      updateJump();
+    });
+  };
+  im.src = URL.createObjectURL(f);
+}
+function onFile(e) {
+  const f = e.target.files[0];
+  e.target.value = '';
+  loadFile(f);
+}
+$('file').addEventListener('change', onFile);
+$('cam').addEventListener('change', onFile);
+
+let camStream = null;
+async function openCam() {
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+  } catch (err) {
+    camStream = null;
+    return false;
+  }
+  $('vid').srcObject = camStream;
+  $('camBox').hidden = false;
+  return true;
+}
+function closeCam() {
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  camStream = null;
+  $('vid').srcObject = null;
+  $('camBox').hidden = true;
+}
+$('camShot').addEventListener('click', () => {
+  const v = $('vid');
+  const c = document.createElement('canvas');
+  c.width = v.videoWidth;
+  c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  c.toBlob(b => { closeCam(); loadFile(new File([b], 'foto.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', 0.92);
+});
+$('camCancel').addEventListener('click', closeCam);
+$('pickBtn').addEventListener('click', () => { $('chooser').hidden = true; $('file').click(); });
+$('camBtn').addEventListener('click', async () => {
+  $('chooser').hidden = true;
+  const ok = await openCam();
+  if (!ok) $('cam').click();
+});
+
+$('clear').addEventListener('click', () => {
+  sel = null;
+  $('clear').disabled = true;
+  redraw();
+});
+
+
+function cropCanvas() {
+  let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+  if (sel) {
+    sx = Math.round(sel.x); sy = Math.round(sel.y);
+    sw = Math.round(sel.w); sh = Math.round(sel.h);
+  }
+  const k = Math.min(3, Math.max(1, 1200 / sw));
+  const c = document.createElement('canvas');
+  c.width = Math.round(sw * k);
+  c.height = Math.round(sh * k);
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = true;
+  x.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return c;
+}
+
+// Erst die Standard-Engine, bei Fehler der Fallback ohne Blob-Worker
+async function makeWorker(lang, logger) {
+  if (typeof Tesseract === 'undefined') throw new Error('Tesseract-Bibliothek nicht geladen (Internet prüfen).');
+  try {
+    return await Tesseract.createWorker(lang, 1, { logger });
+  } catch (e1) {
+    try {
+      return await Tesseract.createWorker(lang, 1, {
+        logger,
+        workerBlobURL: false,
+        workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js',
+        corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5/'
+      });
+    } catch (e2) {
+      throw new Error('Engine-Start fehlgeschlagen. Erster Versuch: ' + (e1 && e1.message || e1) + ' | Fallback: ' + (e2 && e2.message || e2));
+    }
+  }
+}
+
+$('run').addEventListener('click', async () => {
+  if (!img) return;
+  $('run').disabled = true;
+  jumpToBottom();
+  $('status').textContent = 'Lade OCR-Engine...';
+  try {
+    const worker = await makeWorker($('lang').value, m => {
+      $('status').textContent = m.status === 'recognizing text'
+        ? 'Erkenne Text: ' + Math.round(m.progress * 100) + ' %'
+        : m.status + ' ...';
+    });
+    const { data: { text } } = await worker.recognize(cropCanvas());
+    await worker.terminate();
+    // Ergebnisse werden angehängt, damit sich Text aus mehreren Fotos zusammenfügen lässt
+    const prev = $('out').value.trim();
+    $('out').value = (prev ? prev + '\n' : '') + text.trim();
+    setUrlState(false);
+    $('status').textContent = 'Fertig.';
+  } catch (err) {
+    $('status').textContent = 'Fehler: ' + (err && err.message ? err.message : err);
+  }
+  $('run').disabled = false;
+});
+
+$('copy').addEventListener('click', async () => {
+  const t = $('out');
+  try {
+    await navigator.clipboard.writeText(t.value);
+    $('status').textContent = 'Kopiert.';
+  } catch (e) {
+    t.select();
+    document.execCommand('copy');
+    $('status').textContent = 'Kopiert (Fallback).';
+  }
+});
+$('joinLines').addEventListener('click', () => {
+  $('out').value = $('out').value.replace(/\s*\n\s*/g, ' ');
+});
+$('noSpaces').addEventListener('click', () => {
+  $('out').value = $('out').value.replace(/\s+/g, '');
+});
+
+// URL reparieren: Leerzeichen weg, [ wird zu /, Kommas und Nicht-ASCII im Host werden zu Punkten,
+// fehlender Punkt nach www wird ergänzt, fehlendes https:// wird ergänzt
+function fixHost(raw) {
+  let s = raw.replace(/\s+/g, '').replace(/\[/g, '/');
+  s = s.replace(/^https?[:;]?\/*/i, 'https://');
+  if (!/^https:\/\//i.test(s)) s = 'https://' + s;
+  const m = s.match(/^(https:\/\/)([^\/?#]*)(.*)$/i);
+  if (!m) return s;
+  let host = m[2].replace(/[^\x00-\x7F]/g, '.').replace(/,/g, '.');
+  const tail = host.slice(3);
+  if (/^www/i.test(host) && !tail.startsWith('.')) {
+    host = /^[|,;:!]|^[Il1]instagram/i.test(tail) ? 'www.' + tail.slice(1) : 'www.' + tail;
+  }
+  host = host.replace(/([a-z0-9])[\[\]|,;:!Il1](?=(?:com|net|org|de|at|ch|io|tv|co|be|info)$)/, '$1.');
+  return m[1] + host + m[3];
+}
+
+// URL öffnen: Leerzeichen weg, Host-Kommas reparieren, fehlendes https:// ergänzen, neuer Tab
+// Aus dem Textfeld die URL herausfischen: Leerzeichen weg, ab dem ersten https:// bzw. www
+function extractUrl(raw) {
+  const s = raw.replace(/\s+/g, '');
+  const m = s.match(/https?[:;]\/*|www/i);
+  return m ? s.slice(m.index) : s;
+}
+
+// Zwei Schritte: "URL suchen" füllt das Feld mit der URL, "URL öffnen" öffnet sie in einem neuen Tab
+let urlReady = false;
+function setUrlState(ready) {
+  urlReady = ready;
+  const b = $('openUrl');
+  b.textContent = ready ? 'URL öffnen' : 'URL suchen';
+  b.classList.toggle('sec', !ready);
+  updateJump();
+}
+$('openUrl').addEventListener('click', () => {
+  if (!urlReady) {
+    try {
+      const u = new URL(fixHost(extractUrl($('out').value)));
+      $('out').value = u.href;
+      setUrlState(true);
+      $('status').textContent = 'URL gefunden. Zum Öffnen nochmal drücken.';
+    } catch (e) {
+      $('status').textContent = 'Keine gültige URL im Text gefunden.';
+    }
+    return;
+  }
+  try {
+    const u = new URL(fixHost($('out').value));
+    const a = document.createElement('a');
+    a.href = u.href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    $('status').textContent = 'Geöffnet: ' + u.hostname;
+    setUrlState(false);
+  } catch (e) {
+    $('status').textContent = 'Das sieht nicht nach einer gültigen URL aus.';
+  }
+});
+
+$('down').addEventListener('click', jumpToBottom);
+$('newimg').addEventListener('click', () => { $('chooser').hidden = !$('chooser').hidden; });
+$('trash').addEventListener('click', () => {
+  if (!$('out').value.trim()) return;
+  if (!confirm('Gesamten erkannten Text löschen?')) return;
+  $('out').value = '';
+  setUrlState(false);
+  $('status').textContent = 'Text gelöscht.';
+});
+
+updateJump();
+</script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js");}</script>
+</body>
+</html>
