@@ -33,7 +33,12 @@ textarea{resize:vertical;width:100%;min-height:200px;box-sizing:border-box;backg
 <div class="head">
   <div>
     <h1>Foto/Screenshot zu Text</h1>
-    <input type="file" id="file" accept="image/*">
+    <div class="row">
+      <button id="pickBtn" class="sec">Datei auswählen</button>
+      <button id="camBtn" class="sec">Kamera öffnen</button>
+    </div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <input type="file" id="cam" accept="image/*" capture="environment" hidden>
   </div>
   <button id="down" aria-label="Nach unten springen">↓</button>
 </div>
@@ -277,8 +282,9 @@ window.addEventListener('resize', () => {
   updateJump();
 });
 
-$('file').addEventListener('change', e => {
+function onFile(e) {
   const f = e.target.files[0];
+  e.target.value = '';
   if (!f) return;
   const im = new Image();
   im.onload = () => {
@@ -301,7 +307,11 @@ $('file').addEventListener('change', e => {
     });
   };
   im.src = URL.createObjectURL(f);
-});
+}
+$('file').addEventListener('change', onFile);
+$('cam').addEventListener('change', onFile);
+$('pickBtn').addEventListener('click', () => $('file').click());
+$('camBtn').addEventListener('click', () => $('cam').click());
 
 $('clear').addEventListener('click', () => {
   sel = null;
