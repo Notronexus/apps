@@ -25,4 +25,6 @@ Nutzt den eingebauten Übersetzer des Browsers (Translator API): Chrome ab 138 u
 
 ## Lizenz
 
+Copyright (c) 2026 Notronexus. Lizenz: AGPL-3.0, voller Text in [LICENSE](LICENSE).
+
 MuPDF.js steht unter der AGPL-3.0 (`lib/LICENSE-MuPDF-AGPL.txt`). Der PDF-Reader steht deshalb ebenfalls unter der AGPL-3.0: Der Quelltext muss öffentlich bleiben.
