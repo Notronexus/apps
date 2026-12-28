@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>PDF-Reader</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1c1f21">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="leer">
+<header id="top">
+  <button id="bSide" data-i="side" title="Seitenleiste"></button>
+  <button id="bOpen" data-i="open" title="Öffnen (Strg+O)"><span>Öffnen</span></button>
+  <button id="bSave" data-i="save" title="Speichern (Strg+S)" disabled><span>Speichern</span></button>
+  <button id="bUndo" data-i="undo" title="Rückgängig (Strg+Z)" disabled></button>
+  <button id="bRedo" data-i="redo" title="Wiederholen (Strg+Y)" disabled></button>
+  <div id="name" title=""></div>
+  <div id="zoom"><button id="bOut" data-i="minus" title="Kleiner (Strg+−)"></button><button id="bFit" title="An Breite anpassen (Strg+0)">100 %</button><button id="bIn" data-i="plus" title="Größer (Strg++)"></button></div>
+  <label id="pg"><input id="pageNo" inputmode="numeric" aria-label="Seite"> <span id="pageCount"></span></label>
+  <button id="bFind" data-i="find" title="Suchen (Strg+F)"></button>
+  <button id="bMore" data-i="more" title="Mehr"></button>
+</header>
+<div id="menu" class="pop" hidden>
+  <button id="mSaveAs">Speichern unter …</button>
+  <button id="mPrint">Drucken</button>
+  <button id="mAllText">Gesamten Text kopieren</button>
+  <button id="mInstall" hidden>Als Programm installieren</button>
+</div>
+<nav id="tools">
+  <button data-m="select" data-i="cursor" title="Text auswählen, Anmerkungen anklicken">Auswählen</button>
+  <button data-m="mark" data-i="mark" title="Text markieren">Markieren</button>
+  <button data-m="note" data-i="note" title="Notiz setzen">Notiz</button>
+  <button data-m="draw" data-i="pen" title="Freihand zeichnen">Zeichnen</button>
+  <button data-m="edit" data-i="edit" title="Vorhandenen Text ändern">Text ändern</button>
+  <button data-m="add" data-i="text" title="Neuen Text einfügen">Text einfügen</button>
+  <button data-m="sign" data-i="sign" title="Unterschrift einsetzen">Unterschrift</button>
+  <button id="bPages" data-i="pages" title="Seiten drehen, löschen, sortieren, zusammenfügen">Seiten</button>
+  <button id="bTr" data-i="lang" title="Englisch → Deutsch im Original-Layout">Übersetzen</button>
+</nav>
+<div id="opts" hidden></div>
+<div id="find" hidden><input id="q" type="search" placeholder="Im PDF suchen" aria-label="Suchbegriff"><span id="hits"></span><button id="fPrev" data-i="up" title="Vorheriger Treffer"></button><button id="fNext" data-i="down" title="Nächster Treffer"></button><button id="fX" data-i="x" title="Suche schließen"></button></div>
+<main>
+  <aside id="side" hidden>
+    <div class="tabs"><button id="tP" class="on">Seiten</button><button id="tO">Inhalt</button></div>
+    <div id="pact">
+      <button data-p="left" data-i="rotl" title="Links drehen"></button><button data-p="right" data-i="rotr" title="Rechts drehen"></button>
+      <button data-p="up" data-i="up" title="Nach vorne"></button><button data-p="down" data-i="down" title="Nach hinten"></button>
+      <button data-p="del" data-i="trash" title="Löschen"></button><button data-p="ins" data-i="plus" title="PDF nach der Auswahl einfügen"></button><button data-p="ext" data-i="out" title="Auswahl als eigenes PDF speichern"></button>
+    </div>
+    <div id="thumbs"></div><div id="outline" hidden></div>
+  </aside>
+  <div id="view" tabindex="0"><div id="pages"></div>
+    <section id="start">
+      <h1>PDF öffnen</h1>
+      <p>Datei hierher ziehen oder auswählen. Sie bleibt auf deinem Gerät.</p>
+      <button id="bOpen2" class="pri">PDF auswählen</button>
+    </section>
+  </div>
+</main>
+<div id="sel" class="pop" hidden><button id="sCopy">Kopieren</button><button id="sTr">Übersetzen</button><button id="sHi">Markieren</button><button id="sUl">Unterstreichen</button><button id="sSt">Durchstreichen</button></div>
+<div id="card" class="pop" hidden></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg"></dialog>
+<input id="file" type="file" accept="application/pdf,.pdf" hidden>
+<script type="module" src="app.js"></script>
+</body>
+</html>
