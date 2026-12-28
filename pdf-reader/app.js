@@ -280,7 +280,14 @@ async function getTranslator(onLoad, signal) {
   translator = await (signal ? Promise.race([make, new Promise((_, no) => signal.addEventListener('abort', () => no(new DOMException('Abgebrochen', 'AbortError'))))]) : make);
   return translator;
 }
-async function tr(text) { if (!memo.has(text)) memo.set(text, (await translator.translate(text)).trim()); return memo.get(text); }
+async function tr(text) {
+  if (memo.has(text)) return memo.get(text);
+  // Nummern aus dem Bild (①…) als (n) durch den Übersetzer schleusen
+  const marks = [...text.matchAll(/[①-⑳]/g)].map(m => m[0]); let o = 1; while (marks.some((_, k) => text.includes(`(${o + k})`))) o += 10;
+  let k = 0, r = (await translator.translate(text.replace(/[①-⑳]/g, () => `(${o + k++})`))).trim();
+  marks.forEach((m, n) => { const t = r.replace(new RegExp(`\\(\\s*${o + n}\\s*\\)`), () => m); r = t === r ? r.replace(/([.!?]?)$/, ` ${m}$1`) : t; });
+  memo.set(text, r); return r;
+}
 const worth = t => /\p{L}{3,}/u.test(t) && !/^(https?:\/\/|www\.|\S+@)\S+$/.test(t.trim());
 
 $('sTr').onclick = async () => {

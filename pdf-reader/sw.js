@@ -1,4 +1,4 @@
-const V = 'pdf-reader-v1', SHARE = 'pdf-reader-teilen';
+const V = 'pdf-reader-v2', SHARE = 'pdf-reader-teilen';
 const FILES = ['./', './index.html', './style.css', './app.js', './worker.js', './engine.js', './manifest.json', './icon-192.png', './icon-512.png', './lib/mupdf.js', './lib/mupdf-wasm.js', './lib/mupdf-wasm.wasm'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 // Nur eigene Caches löschen: auf der Domain liegen noch andere Apps
